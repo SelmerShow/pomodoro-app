@@ -188,12 +188,24 @@
     if (isCompleted) return 1;
     const st = stages[stageIndex];
     if (!st) return 0;
+    const wps = engine ? engine.getWaypoints(focusCount) : null;
+    if (wps && wps.length >= 2) {
+      const idx0 = clamp(st.legIndex, 0, wps.length - 2);
+      const idx1 = clamp(st.legIndex + 1, 1, wps.length - 1);
+      const t0 = wps[idx0].t;
+      const t1 = wps[idx1].t;
+      if (st.type === 'focus') {
+        const frac = clamp(stageElapsedSec / Math.max(1, st.durationSec), 0, 1);
+        return clamp(t0 + (t1 - t0) * frac, 0, 1);
+      }
+      // Break stage rests dead-center on the exact reached landmark pin
+      return clamp(t1, 0, 1);
+    }
     const legSpan = 1 / focusCount;
     if (st.type === 'focus') {
       const frac = clamp(stageElapsedSec / Math.max(1, st.durationSec), 0, 1);
       return clamp((st.legIndex + frac) * legSpan, 0, 1);
     }
-    // Break stage rests right at the reached waypoint
     return clamp((st.legIndex + 1) * legSpan, 0, 1);
   }
 
@@ -343,8 +355,20 @@
       segFills[i].style.width = `${pct.toFixed(1)}%`;
     }
 
-    // Metric & Waypoint meta
-    const curMetric = Math.round(world.maxMetric * progress);
+    // Metric & Waypoint meta (interpolated accurately between exact waypoint metrics)
+    let curMetric = Math.round(world.maxMetric * progress);
+    if (waypoints && waypoints.length >= 2) {
+      if (isCompleted) {
+        curMetric = waypoints[waypoints.length - 1].metric;
+      } else {
+        const idx0 = clamp(st.legIndex, 0, waypoints.length - 2);
+        const idx1 = clamp(st.legIndex + 1, 1, waypoints.length - 1);
+        const m0 = waypoints[idx0].metric;
+        const m1 = waypoints[idx1].metric;
+        const frac = st.type === 'break' ? 1 : clamp(stageElapsedSec / Math.max(1, st.durationSec), 0, 1);
+        curMetric = Math.round(m0 + (m1 - m0) * frac);
+      }
+    }
     el.metricKey.textContent = world.metricKey;
     el.metricVal.textContent = `${curMetric} ${world.metricUnit}`;
 
@@ -388,16 +412,16 @@
     if (!vistaOn) return;
     const info = engine.getCurrentVistaInfo();
     if (el.vistaTitle) {
-      el.vistaTitle.textContent = `MANZARA ${info.index + 1}/${info.total} · ${info.title}`;
+      el.vistaTitle.textContent = `${info.title} · AÇI ${info.shotIndex + 1}/${info.shotTotal}`;
     }
     if (el.vistaDots) {
       const dots = el.vistaDots.querySelectorAll('.j-vista-dot');
-      dots.forEach((d, idx) => d.classList.toggle('active', idx === info.index));
+      dots.forEach((d, idx) => d.classList.toggle('active', idx === info.shotIndex));
     }
   }
 
   function tick(nowMs) {
-    if (!active) return;
+    if (!active && !exitTimer) return;
     rafId = requestAnimationFrame(tick);
 
     const rawDt = lastFrameMs ? (nowMs - lastFrameMs) / 1000 : 0.016;
@@ -613,8 +637,11 @@
     }
   }
 
+  let exitTimer = null;
+
   function enter() {
     if (!engine) init();
+    if (exitTimer) { clearTimeout(exitTimer); exitTimer = null; }
     active = true;
     document.body.classList.add('mode-journey');
     engine.resize();
@@ -627,15 +654,30 @@
     lastFrameMs = performance.now();
     if (rafId) cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(tick);
+    if (el.stage) {
+      // Trigger smooth CSS fade + zoom settle after first paint
+      requestAnimationFrame(() => {
+        if (active && el.stage) el.stage.classList.add('is-visible');
+      });
+    }
   }
 
   function exit() {
     active = false;
     document.body.classList.remove('mode-journey');
-    if (rafId) { cancelAnimationFrame(rafId); rafId = null; }
+    if (el.stage) el.stage.classList.remove('is-visible');
     if (autoHideTimer) { clearTimeout(autoHideTimer); autoHideTimer = null; }
     if (el.drawer) el.drawer.classList.remove('open');
     if (el.soundPopover) el.soundPopover.classList.remove('open');
+    // Keep canvas alive during the 560ms crossfade out, then pause loop cleanly
+    if (exitTimer) clearTimeout(exitTimer);
+    exitTimer = setTimeout(() => {
+      if (!active && rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      exitTimer = null;
+    }, 600);
   }
 
   function init() {
@@ -716,15 +758,26 @@
     });
 
     el.vistaBtn.addEventListener('click', () => {
-      vistaOverride = !isVistaActiveNow();
+      const willOpen = !isVistaActiveNow();
+      if (willOpen && engine) {
+        // Lock vista strictly to the current stage's stop (never a stale stop!)
+        const st = stages[stageIndex] || stages[0];
+        const worldVistas = engine.getWorld().vistas.length;
+        const stopIdx = isCompleted
+          ? worldVistas - 1
+          : Math.min(worldVistas - 1, Math.floor((st.legIndex / Math.max(1, focusCount)) * worldVistas));
+        engine.setVistaIndex(stopIdx);
+      }
+      vistaOverride = willOpen;
       updateHUD();
     });
 
-    if (el.vistaPrevBtn) el.vistaPrevBtn.addEventListener('click', () => engine.stepVista(-1));
-    if (el.vistaNextBtn) el.vistaNextBtn.addEventListener('click', () => engine.stepVista(1));
+    // Left / Right / Dots switch CAMERA ANGLES (1/3..3/3) of the SAME reached stop!
+    if (el.vistaPrevBtn) el.vistaPrevBtn.addEventListener('click', () => engine.stepCameraShot(-1));
+    if (el.vistaNextBtn) el.vistaNextBtn.addEventListener('click', () => engine.stepCameraShot(1));
     if (el.vistaDots) {
       el.vistaDots.querySelectorAll('.j-vista-dot').forEach((dot, idx) => {
-        dot.addEventListener('click', () => engine.setVistaIndex(idx));
+        dot.addEventListener('click', () => engine.setCameraShot(idx));
       });
     }
 

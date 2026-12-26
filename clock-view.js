@@ -139,7 +139,6 @@ function setMode(mode, opts){
 
   if(isJourney){
     if(state.deepFocus && typeof exitDeepFocus === 'function') exitDeepFocus();
-    if(dom.pomodoroWorkspace) dom.pomodoroWorkspace.style.display = 'none';
     if(window.JourneyMode && typeof window.JourneyMode.enter === 'function') window.JourneyMode.enter();
   } else {
     if(window.JourneyMode && typeof window.JourneyMode.exit === 'function') window.JourneyMode.exit();

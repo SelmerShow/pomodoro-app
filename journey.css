@@ -15,34 +15,78 @@ body.mode-journey #soundModalBackdrop {
   display: none !important;
 }
 
-body.mode-journey #app .cockpit > .ring-cluster,
-body.mode-journey #app .cockpit > .digital-time,
-body.mode-journey #app .cockpit > .pomodoro-workspace {
-  display: none !important;
+#app {
+  transition: opacity 0.48s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+              filter 0.46s ease;
+  transform-origin: center center;
+  will-change: opacity, transform;
 }
 
-body.mode-journey #app .topbar,
-body.mode-journey #app .mode-tabs {
+body.mode-journey #app {
   opacity: 0;
+  transform: scale(0.965);
+  filter: blur(8px);
   pointer-events: none;
-  transition: opacity 0.35s ease;
 }
 
 .journey-stage {
   position: fixed;
   inset: 0;
   z-index: 65;
-  display: none;
+  display: block;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: scale(1.04);
   background: #070b14;
   overflow: hidden;
   user-select: none;
   font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
   --j-accent: #f4c15d;
   --j-accent-rgb: 244, 193, 93;
+  transition: opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.68s cubic-bezier(0.22, 1, 0.36, 1),
+              visibility 0s linear 0.58s;
+  will-change: opacity, transform;
 }
 
-body.mode-journey .journey-stage {
-  display: block;
+.journey-stage.is-visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: scale(1);
+  transition: opacity 0.56s cubic-bezier(0.22, 1, 0.36, 1),
+              transform 0.68s cubic-bezier(0.22, 1, 0.36, 1),
+              visibility 0s linear 0s;
+}
+
+/* Staggered cinematic HUD entrance when Journey opens */
+.journey-stage .journey-hud {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.14s,
+              transform 0.62s cubic-bezier(0.22, 1, 0.36, 1) 0.14s;
+}
+.journey-stage.is-visible .journey-hud {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.journey-stage .journey-top-right {
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.2s,
+              transform 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.2s;
+}
+.journey-stage.is-visible .journey-top-right {
+  opacity: 1;
+  transform: translateY(0);
+}
+.journey-stage.is-visible.controls-hidden .journey-top-right {
+  opacity: 0;
+  transform: translateY(-10px);
+  transition: opacity 0.45s ease, transform 0.45s ease;
 }
 
 .journey-canvas-2d,

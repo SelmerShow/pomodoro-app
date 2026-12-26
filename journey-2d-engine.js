@@ -133,35 +133,49 @@
       sunOrigin: [0.84, 0.14],
       particleKind: 'alpine',
       markerKind: 'orb',
-      // Traced directly on grid_alpine.jpg
+      // 35-point zoomed-crop verified trace hugging painted trail on alpine_map.webp
       pathPts: [
-        [0.165, 0.505],
-        [0.212, 0.532],
-        [0.180, 0.576],
-        [0.236, 0.622],
-        [0.274, 0.676],
-        [0.244, 0.726],
-        [0.232, 0.768],
-        [0.292, 0.794],
-        [0.355, 0.816],
-        [0.432, 0.790],
-        [0.486, 0.742],
-        [0.536, 0.680],
-        [0.562, 0.602],
-        [0.534, 0.520],
-        [0.515, 0.435],
-        [0.556, 0.360],
-        [0.612, 0.295],
-        [0.676, 0.242],
-        [0.736, 0.186],
-        [0.776, 0.130],
-        [0.808, 0.085]
+        [0.165, 0.514], // START: Nehir Ağzı
+        [0.188, 0.526],
+        [0.214, 0.528],
+        [0.212, 0.542],
+        [0.194, 0.560],
+        [0.178, 0.578],
+        [0.194, 0.596],
+        [0.222, 0.612],
+        [0.244, 0.636],
+        [0.270, 0.664],
+        [0.264, 0.684],
+        [0.274, 0.704],
+        [0.260, 0.724],
+        [0.236, 0.742],
+        [0.228, 0.758],
+        [0.256, 0.774],
+        [0.280, 0.788],
+        [0.284, 0.796],
+        [0.340, 0.808], // STOP 1: Aşağı Göl
+        [0.402, 0.796],
+        [0.448, 0.768],
+        [0.486, 0.718],
+        [0.510, 0.662],
+        [0.514, 0.600],
+        [0.506, 0.544],
+        [0.492, 0.484],
+        [0.506, 0.422], // STOP 2: Batı Sırtı
+        [0.526, 0.354],
+        [0.548, 0.292],
+        [0.588, 0.246],
+        [0.642, 0.214],
+        [0.696, 0.178],
+        [0.746, 0.132],
+        [0.782, 0.092],
+        [0.808, 0.068]  // SUMMIT: Zirve
       ],
       baseLandmarks: [
-        { name: 'NEHİR AĞZI', metric: 0,    align: 'right', dx: 16, dy: -6 },
-        { name: 'AŞAĞI GÖL',  metric: 340,  align: 'left',  dx: -16, dy: 14 },
-        { name: 'BATI SIRTI', metric: 1850, align: 'left',  dx: -18, dy: -6 },
-        { name: 'ZİRVE',      metric: 2960, align: 'left',  dx: -20, dy: 10 }
+        { name: 'NEHİR AĞZI', t: 0.000, metric: 0,    align: 'right', dx: 16, dy: -6 },
+        { name: 'AŞAĞI GÖL',  t: 0.334, metric: 340,  align: 'left',  dx: -16, dy: 14 },
+        { name: 'BATI SIRTI', t: 0.671, metric: 1850, align: 'left',  dx: -18, dy: -6 },
+        { name: 'ZİRVE',      t: 1.000, metric: 2960, align: 'left',  dx: -28, dy: 28 }
       ],
       extraStopNames: ['ÇAM GEÇİDİ', 'ŞELALE YAYLASI', 'BUZUL KAMP', 'KAYALIK EŞİK', 'KARLI DÜZLÜK', 'YÜKSEK SIRT'],
       vistas: [
@@ -199,60 +213,113 @@
       defaultSound: 'kyotoBreeze',
       metricKey: 'RAKIM',
       metricUnit: 'M',
-      maxMetric: 880,
-      mapSrc: 'assets/journey/kyoto_map.webp',
-      sunOrigin: [0.90, 0.22],
+      maxMetric: 1280,
+      mapSrc: 'assets/journey/kyoto_map.webp?v=2',
+      sunOrigin: [0.80, 0.14],
       particleKind: 'kyoto',
       markerKind: 'orb',
-      // Traced directly on grid_kyoto.jpg — long balanced 3-leg trail!
+      // 57-point zoomed-crop laser-verified trace on epic Nano Banana 3 kyoto_map.webp
       pathPts: [
-        [0.155, 0.655],
-        [0.172, 0.728],
-        [0.162, 0.806],
-        [0.214, 0.892],
-        [0.312, 0.892],
-        [0.365, 0.838],
-        [0.435, 0.784],
-        [0.515, 0.764],
-        [0.585, 0.758],
-        [0.625, 0.684],
-        [0.668, 0.638],
-        [0.725, 0.608],
-        [0.628, 0.600],
-        [0.580, 0.568],
-        [0.642, 0.526],
-        [0.692, 0.482],
-        [0.726, 0.428],
-        [0.766, 0.376],
-        [0.822, 0.336]
+        [0.184, 0.530], // START: Torii Gate
+        [0.214, 0.568],
+        [0.210, 0.606],
+        [0.250, 0.630],
+        [0.308, 0.642],
+        [0.352, 0.654],
+        [0.376, 0.674],
+        [0.382, 0.706],
+        [0.372, 0.738],
+        [0.386, 0.768],
+        [0.408, 0.794],
+        [0.432, 0.812], // STOP 1: Kızıl Köprü
+        [0.464, 0.828],
+        [0.502, 0.838],
+        [0.538, 0.832],
+        [0.546, 0.818],
+        [0.526, 0.794],
+        [0.508, 0.770],
+        [0.512, 0.752],
+        [0.538, 0.742],
+        [0.562, 0.732],
+        [0.562, 0.716],
+        [0.542, 0.698],
+        [0.518, 0.684],
+        [0.494, 0.668],
+        [0.478, 0.650],
+        [0.486, 0.634],
+        [0.516, 0.624],
+        [0.546, 0.622],
+        [0.576, 0.614],
+        [0.592, 0.602],
+        [0.572, 0.584],
+        [0.556, 0.564],
+        [0.566, 0.542],
+        [0.580, 0.520],
+        [0.598, 0.504], // STOP 2: Uçurum Tapınağı
+        [0.630, 0.494],
+        [0.664, 0.470],
+        [0.706, 0.436],
+        [0.714, 0.418],
+        [0.696, 0.398],
+        [0.688, 0.382],
+        [0.708, 0.366],
+        [0.736, 0.348],
+        [0.744, 0.332],
+        [0.728, 0.318],
+        [0.704, 0.304],
+        [0.684, 0.284],
+        [0.668, 0.268],
+        [0.684, 0.250],
+        [0.712, 0.236],
+        [0.744, 0.222],
+        [0.770, 0.204],
+        [0.758, 0.186],
+        [0.744, 0.168],
+        [0.754, 0.154],
+        [0.766, 0.142]  // SUMMIT: Altın Pagoda
       ],
       baseLandmarks: [
-        { name: 'TORİİ KAPISI',      metric: 0,   align: 'right', dx: 18, dy: -18 },
-        { name: 'KIZIL KÖPRÜ',       metric: 180, align: 'left',  dx: -16, dy: 24 },
-        { name: 'ÇAY EVİ TAPINAĞI',  metric: 420, align: 'right', dx: 18, dy: 20 },
-        { name: 'ALTIN PAGODA',      metric: 880, align: 'left',  dx: -26, dy: -28 }
+        { name: 'TORİİ KAPISI',     t: 0.000, metric: 0,    align: 'right', dx: 18, dy: -16 },
+        { name: 'KIZIL KÖPRÜ',      t: 0.263, metric: 240,  align: 'left',  dx: -16, dy: 24 },
+        { name: 'UÇURUM TAPINAĞI',  t: 0.653, metric: 720,  align: 'left',  dx: -18, dy: -16 },
+        { name: 'ALTIN PAGODA',     t: 1.000, metric: 1280, align: 'left',  dx: -24, dy: 6 }
       ],
-      extraStopNames: ['BAMBU KORUSU', 'FENERLİ PATİKA', 'KOİ ŞELALESİ', 'ZEN BAHÇESİ', 'TAŞ MERDİVENLER', 'SİSLİ TERAS'],
+      extraStopNames: ['BAMBU KORUSU', 'FENERLİ PATİKA', 'ŞELALE BASAMAKLARI', 'ZEN BAHÇESİ', 'TAŞ MERDİVENLER', 'SİSLİ TERAS'],
       vistas: [
         {
-          src: 'assets/journey/kyoto_vista3.webp',
-          title: 'Kızıl Köprü & Sakura Deresi',
-          subtitle: 'Uçuşan Yapraklar ve Şelale Serinliği',
-          motion: { sx0: 1.04, sx1: 1.12, px0: -0.015, px1: 0.022, py0: 0.012, py1: -0.014 },
+          src: 'assets/journey/kyoto_s1_a1.webp',
+          shots: [
+            'assets/journey/kyoto_s1_a1.webp',
+            'assets/journey/kyoto_s1_a2.webp',
+            'assets/journey/kyoto_s1_a3.webp'
+          ],
+          title: 'Kızıl Köprü · Sakura Deresi',
+          subtitle: 'Üç Açıdan Köprü, Şelale ve Vadi Manzarası',
+          motion: { sx0: 1.03, sx1: 1.10, px0: -0.015, px1: 0.018, py0: 0.008, py1: -0.010 },
           effect: 'kyotoBridge'
         },
         {
-          src: 'assets/journey/kyoto_vista1.webp',
-          title: 'Çay Evi & Zen Bahçesi',
-          subtitle: 'Alacakaranlıkta Fener Işığı ve Bambu Sesi',
-          motion: { sx0: 1.03, sx1: 1.11, px0: -0.020, px1: 0.018, py0: 0.008, py1: -0.010 },
+          src: 'assets/journey/kyoto_s2_a1.webp',
+          shots: [
+            'assets/journey/kyoto_s2_a1.webp',
+            'assets/journey/kyoto_s2_a2.webp',
+            'assets/journey/kyoto_s2_a3.webp'
+          ],
+          title: 'Uçurum Tapınağı · Şelale Terası',
+          subtitle: 'Tapınak Avlusu, Vadi Balkonu ve Zirve Yolu',
+          motion: { sx0: 1.03, sx1: 1.10, px0: -0.016, px1: 0.016, py0: 0.008, py1: -0.010 },
           effect: 'kyotoZen'
         },
         {
-          src: 'assets/journey/kyoto_vista2.webp',
-          title: 'Pagoda Terası · Gün Batımı',
-          subtitle: 'Kiraz Çiçekleri Üzerinden Kyoto Vadisi',
-          motion: { sx0: 1.11, sx1: 1.03, px0: 0.018, px1: -0.022, py0: -0.008, py1: 0.012 },
+          src: 'assets/journey/kyoto_s3_a1.webp',
+          shots: [
+            'assets/journey/kyoto_s3_a1.webp',
+            'assets/journey/kyoto_s3_a2.webp',
+            'assets/journey/kyoto_s3_a3.webp'
+          ],
+          title: 'Altın Pagoda · Zirve',
+          subtitle: 'Bulutların Üstünden Tüm Kyoto Vadisine Bakış',
+          motion: { sx0: 1.09, sx1: 1.02, px0: 0.016, px1: -0.018, py0: -0.008, py1: 0.010 },
           effect: 'kyotoSunset'
         }
       ]
@@ -269,56 +336,90 @@
       metricKey: 'KATMAN',
       metricUnit: 'M',
       maxMetric: 1120,
-      mapSrc: 'assets/journey/cyberpunk_map.webp',
-      sunOrigin: [0.88, 0.12],
+      mapSrc: 'assets/journey/cyberpunk_map.webp?v=3',
+      sunOrigin: [0.88, 0.14],
       particleKind: 'cyberpunk',
       markerKind: 'orb',
-      // Traced directly on grid_cyberpunk.jpg — harbor -> glass terminal -> sky bridge -> Citadel Spire
+      // 35-point surgical trace dead-center inside glass monorail -> sky bridge -> citadel spiral
       pathPts: [
-        [0.145, 0.796],
-        [0.214, 0.762],
-        [0.264, 0.726],
-        [0.314, 0.702],
-        [0.365, 0.720],
-        [0.435, 0.755],
-        [0.515, 0.790],
-        [0.525, 0.724],
-        [0.566, 0.660],
-        [0.625, 0.614],
-        [0.675, 0.564],
-        [0.735, 0.518],
-        [0.768, 0.438],
-        [0.775, 0.336],
-        [0.782, 0.220],
-        [0.788, 0.115]
+        [0.178, 0.636], // START: Neon Liman
+        [0.145, 0.648],
+        [0.116, 0.666],
+        [0.102, 0.692],
+        [0.104, 0.718],
+        [0.122, 0.744],
+        [0.154, 0.778],
+        [0.190, 0.816],
+        [0.228, 0.858],
+        [0.270, 0.886],
+        [0.318, 0.900],
+        [0.368, 0.896],
+        [0.415, 0.878],
+        [0.454, 0.854],
+        [0.495, 0.824], // STOP 1: Cam İstasyon
+        [0.542, 0.788],
+        [0.585, 0.758],
+        [0.632, 0.722],
+        [0.674, 0.690],
+        [0.712, 0.660], // STOP 2: Gök Köprü
+        [0.754, 0.628],
+        [0.795, 0.594],
+        [0.826, 0.562],
+        [0.844, 0.530],
+        [0.842, 0.496],
+        [0.818, 0.468],
+        [0.774, 0.448],
+        [0.728, 0.432],
+        [0.698, 0.412],
+        [0.694, 0.390],
+        [0.722, 0.370],
+        [0.754, 0.330],
+        [0.768, 0.258],
+        [0.768, 0.184],
+        [0.768, 0.088]  // SUMMIT: Kule Zirvesi
       ],
       baseLandmarks: [
-        { name: 'NEON LİMAN',   metric: 0,    align: 'left',  dx: -12, dy: 24 },
-        { name: 'CAM İSTASYON', metric: 180,  align: 'left',  dx: -16, dy: 24 },
-        { name: 'GÖK KÖPRÜ',    metric: 540,  align: 'left',  dx: -20, dy: -14 },
-        { name: 'KULE ZİRVESİ', metric: 1120, align: 'left',  dx: -22, dy: 14 }
+        { name: 'NEON LİMAN',   t: 0.000, metric: 0,    align: 'right', dx: 18, dy: -22 },
+        { name: 'CAM İSTASYON', t: 0.375, metric: 210,  align: 'left',  dx: -20, dy: 26 },
+        { name: 'GÖK KÖPRÜ',    t: 0.543, metric: 580,  align: 'right', dx: 20, dy: 24 },
+        { name: 'KULE ZİRVESİ', t: 1.000, metric: 1120, align: 'left',  dx: -24, dy: 12 }
       ],
       extraStopNames: ['HOLOGRAM PAZAR', 'RAYLI KAVŞAK', 'NEON KANAL', 'ARCO TERASI', 'BULUT GEÇİDİ', 'IŞIK HALKA'],
       vistas: [
         {
-          src: 'assets/journey/cyberpunk_vista1.webp',
-          title: 'Neon Liman & Cam Raylı Hat',
-          subtitle: 'Yağmurlu Sokaklar ve Amber Işık Yansımaları',
-          motion: { sx0: 1.04, sx1: 1.13, px0: -0.022, px1: 0.020, py0: 0.010, py1: -0.012 },
+          src: 'assets/journey/cp_s1_a1.webp',
+          shots: [
+            'assets/journey/cp_s1_a1.webp',
+            'assets/journey/cp_s1_a2.webp',
+            'assets/journey/cp_s1_a3.webp'
+          ],
+          title: 'Cam İstasyon · Neon Liman',
+          subtitle: 'Üç Açıdan Cam Monoray Tüneli ve Liman Manzarası',
+          motion: { sx0: 1.03, sx1: 1.10, px0: -0.015, px1: 0.018, py0: 0.008, py1: -0.010 },
           effect: 'cyberHarbor'
         },
         {
-          src: 'assets/journey/cyberpunk_vista2.webp',
-          title: 'Gece Kenti · Yağmurlu Ufuk',
-          subtitle: 'Neo-Noir Gökdelenler ve Sisli Körfez',
-          motion: { sx0: 1.12, sx1: 1.03, px0: 0.020, px1: -0.022, py0: -0.010, py1: 0.012 },
+          src: 'assets/journey/cp_s2_a1.webp',
+          shots: [
+            'assets/journey/cp_s2_a1.webp',
+            'assets/journey/cp_s2_a2.webp',
+            'assets/journey/cp_s2_a3.webp'
+          ],
+          title: 'Gök Köprü · Asma Geçit',
+          subtitle: 'Çift Kuleli Asma Köprüden Kanyon ve Kule Bakışı',
+          motion: { sx0: 1.09, sx1: 1.02, px0: 0.016, px1: -0.018, py0: -0.008, py1: 0.010 },
           effect: 'cyberNoir'
         },
         {
-          src: 'assets/journey/cyberpunk_vista3.webp',
-          title: 'Zirve Kulesi · Altın Projektörler',
-          subtitle: 'Bulutları Yaran Blade Runner Işık Hüzmeleri',
-          motion: { sx0: 1.03, sx1: 1.12, px0: 0.015, px1: -0.020, py0: 0.016, py1: -0.016 },
+          src: 'assets/journey/cp_s3_a1.webp',
+          shots: [
+            'assets/journey/cp_s3_a1.webp',
+            'assets/journey/cp_s3_a2.webp',
+            'assets/journey/cp_s3_a3.webp'
+          ],
+          title: 'Kule Zirvesi · Bulutların Üstü',
+          subtitle: 'Piramit Kule Terasından Tüm Mega Kent Panoraması',
+          motion: { sx0: 1.03, sx1: 1.10, px0: -0.014, px1: 0.016, py0: 0.010, py1: -0.010 },
           effect: 'cyberSpire'
         }
       ]
@@ -335,53 +436,89 @@
       metricKey: 'MESAFE',
       metricUnit: 'KM',
       maxMetric: 85,
-      mapSrc: 'assets/journey/wildwest_map.webp',
-      sunOrigin: [0.18, 0.16],
+      mapSrc: 'assets/journey/wildwest_map.webp?v=3',
+      sunOrigin: [0.16, 0.24],
       particleKind: 'wildwest',
       markerKind: 'orb',
-      // Traced dead-center on the single continuous wooden-tie steel rails of wildwest_map.webp!
+      // 34-point surgical trace dead-center on continuous wooden-tie steel rails of Nano Banana 3 wildwest_map.webp
       pathPts: [
-        [0.142, 0.886],
-        [0.242, 0.842],
-        [0.348, 0.788],
-        [0.455, 0.734],
-        [0.558, 0.678],
-        [0.640, 0.625],
-        [0.718, 0.574],
-        [0.806, 0.525],
-        [0.886, 0.474],
-        [0.922, 0.415],
-        [0.916, 0.358],
-        [0.888, 0.318],
-        [0.822, 0.292]
+        [0.168, 0.858], // START: Kanyon İstasyonu
+        [0.205, 0.816],
+        [0.246, 0.776],
+        [0.292, 0.742],
+        [0.342, 0.714],
+        [0.392, 0.692],
+        [0.448, 0.670], // STOP 1: Kanyon Köprüsü
+        [0.506, 0.648],
+        [0.562, 0.626],
+        [0.606, 0.602],
+        [0.632, 0.576],
+        [0.636, 0.550],
+        [0.620, 0.520], // STOP 2: Tozlu Kasaba
+        [0.578, 0.496],
+        [0.542, 0.474],
+        [0.530, 0.450],
+        [0.554, 0.432],
+        [0.592, 0.434],
+        [0.646, 0.440],
+        [0.696, 0.438],
+        [0.752, 0.422],
+        [0.774, 0.396],
+        [0.730, 0.374],
+        [0.670, 0.354],
+        [0.638, 0.336],
+        [0.674, 0.318],
+        [0.742, 0.304],
+        [0.812, 0.292],
+        [0.866, 0.276],
+        [0.888, 0.256],
+        [0.876, 0.244],
+        [0.910, 0.228],
+        [0.865, 0.214],
+        [0.810, 0.198]  // SUMMIT: Altın Tepe
       ],
       baseLandmarks: [
-        { name: 'KANYON İSTASYONU',  metric: 0,  align: 'right', dx: 18, dy: -28 },
-        { name: 'KANYON KÖPRÜSÜ',    metric: 24, align: 'right', dx: 18, dy: 24 },
-        { name: 'TOZLU KASABA',      metric: 52, align: 'left',  dx: -18, dy: -26 },
-        { name: 'ALTIN TEPE',        metric: 85, align: 'left',  dx: -24, dy: -22 }
+        { name: 'KANYON İSTASYONU', t: 0.000, metric: 0,  align: 'right', dx: 18, dy: 20 },
+        { name: 'KANYON KÖPRÜSÜ',   t: 0.215, metric: 22, align: 'left',  dx: -16, dy: -22 },
+        { name: 'TOZLU KASABA',     t: 0.385, metric: 46, align: 'right', dx: 24, dy: -20 },
+        { name: 'ALTIN TEPE',       t: 1.000, metric: 85, align: 'left',  dx: -24, dy: -16 }
       ],
       extraStopNames: ['SU KULESİ', 'KAKTÜS GEÇİDİ', 'NEHİR MAKASI', 'SALOON DURAĞI', 'KIZIL VİRAJ', 'MESA KAMP'],
       vistas: [
         {
-          src: 'assets/journey/wildwest_vista2.webp',
-          title: 'Ahşap Demiryolu Köprüsü',
-          subtitle: 'Turkuaz Kanyon Nehri Üzerinden Tren Hattı',
-          motion: { sx0: 1.12, sx1: 1.03, px0: 0.020, px1: -0.020, py0: -0.010, py1: 0.012 },
+          src: 'assets/journey/ww_s1_a1.webp',
+          shots: [
+            'assets/journey/ww_s1_a1.webp',
+            'assets/journey/ww_s1_a2.webp',
+            'assets/journey/ww_s1_a3.webp'
+          ],
+          title: 'Ahşap Kanyon Köprüsü',
+          subtitle: 'Üç Açıdan Kanyon Köprüsü, Turkuaz Nehir ve İstasyon',
+          motion: { sx0: 1.03, sx1: 1.10, px0: -0.015, px1: 0.018, py0: 0.008, py1: -0.010 },
           effect: 'westBridge'
         },
         {
-          src: 'assets/journey/wildwest_vista3.webp',
-          title: 'Tozlu Kasaba & Fener Işıkları',
-          subtitle: 'Gün Batımında Kovboy Kasabası ve Kızıl Mesa',
-          motion: { sx0: 1.03, sx1: 1.12, px0: -0.016, px1: 0.022, py0: 0.014, py1: -0.014 },
+          src: 'assets/journey/ww_s2_a1.webp',
+          shots: [
+            'assets/journey/ww_s2_a1.webp',
+            'assets/journey/ww_s2_a2.webp',
+            'assets/journey/ww_s2_a3.webp'
+          ],
+          title: 'Tozlu Kasaba · Fener Işıkları',
+          subtitle: 'Kovboy Kasabası, Kanyon Balkonu ve Zirve Rayları',
+          motion: { sx0: 1.09, sx1: 1.02, px0: 0.016, px1: -0.018, py0: -0.008, py1: 0.010 },
           effect: 'westTown'
         },
         {
-          src: 'assets/journey/wildwest_vista1.webp',
-          title: 'Altın Tepe · Kanyon Ufku',
-          subtitle: 'Kızıl Kayalıklar Üzerinde Altın Gün Batımı',
-          motion: { sx0: 1.04, sx1: 1.13, px0: -0.020, px1: 0.022, py0: 0.010, py1: -0.012 },
+          src: 'assets/journey/ww_s3_a1.webp',
+          shots: [
+            'assets/journey/ww_s3_a1.webp',
+            'assets/journey/ww_s3_a2.webp',
+            'assets/journey/ww_s3_a3.webp'
+          ],
+          title: 'Altın Tepe · Kanyon Zirvesi',
+          subtitle: 'Gün Batımında Tüm Kanyon ve Demiryolu Panoraması',
+          motion: { sx0: 1.03, sx1: 1.10, px0: -0.014, px1: 0.016, py0: 0.010, py1: -0.010 },
           effect: 'westCanyon'
         }
       ]
@@ -400,13 +537,14 @@
     const list = [];
 
     if (n === 3) {
-      // Exact 4 iconic landmarks
-      const ts = [0, 0.3333, 0.6667, 1.0];
+      // Exact 4 iconic landmarks (honors optional per-landmark t for pixel-accurate alignment)
+      const defaultTs = [0, 0.3333, 0.6667, 1.0];
       for (let i = 0; i < 4; i++) {
         const lm = w.baseLandmarks[i];
-        const pt = w.spline.sampleAt(ts[i]);
+        const t = (typeof lm.t === 'number') ? lm.t : defaultTs[i];
+        const pt = w.spline.sampleAt(t);
         list.push({
-          t: ts[i],
+          t,
           x: pt.x,
           y: pt.y,
           name: lm.name,
@@ -496,7 +634,20 @@
       const w = WORLDS[worldId];
       if (!w) return;
       this._loadImage(w.mapSrc);
-      w.vistas.forEach((v) => this._loadImage(v.src));
+      // Preload primary shot of each vista; additional multi-angle shots lazy-load on break entry
+      w.vistas.forEach((v) => {
+        const primary = (v.shots && v.shots[0]) || v.src;
+        if (primary) this._loadImage(primary);
+      });
+    }
+
+    _preloadVistaShots(vista) {
+      if (!vista) return;
+      if (Array.isArray(vista.shots)) {
+        vista.shots.forEach((s) => this._loadImage(s));
+      } else if (vista.src) {
+        this._loadImage(vista.src);
+      }
     }
 
     setWorld(worldId) {
@@ -537,12 +688,24 @@
       this._notifyVista();
     }
 
-    nextCameraShot() {
+    setCameraShot(idx) {
+      const total = 3;
+      const next = ((idx % total) + total) % total;
+      if (next === this.cameraShotIndex) return;
       this.prevVistaIndex = this.vistaIndex;
       this.prevCameraShotIndex = this.cameraShotIndex;
-      this.cameraShotIndex = (this.cameraShotIndex + 1) % 3;
+      this.cameraShotIndex = next;
       this.vistaSlideElapsed = 0;
       this.vistaCrossfade = 0;
+      this._notifyVista();
+    }
+
+    stepCameraShot(delta) {
+      this.setCameraShot(this.cameraShotIndex + delta);
+    }
+
+    nextCameraShot() {
+      this.setCameraShot(this.cameraShotIndex + 1);
     }
 
     stepVista(delta) {
@@ -552,9 +715,12 @@
     getCurrentVistaInfo() {
       const w = this.getWorld();
       const v = w.vistas[this.vistaIndex] || w.vistas[0];
+      const shotTotal = (Array.isArray(v.shots) && v.shots.length > 0) ? v.shots.length : 3;
       return {
         index: this.vistaIndex,
         total: w.vistas.length,
+        shotIndex: this.cameraShotIndex % shotTotal,
+        shotTotal,
         title: v.title,
         subtitle: v.subtitle
       };
@@ -646,19 +812,28 @@
     }
 
     _drawVistaSlide(ctx, vista, shotIdx, elapsed, alpha) {
-      const img = this._loadImage(vista.src);
+      const hasMultiShots = Array.isArray(vista.shots) && vista.shots.length > 0;
+      if (hasMultiShots) this._preloadVistaShots(vista);
+      const src = hasMultiShots ? vista.shots[(shotIdx || 0) % vista.shots.length] : vista.src;
+      const img = this._loadImage(src);
       const frac = clamp(elapsed / this.vistaSlideDuration, 0, 1);
-      // Smooth sine-eased cinematic Ken Burns — 3 distinct angles of the SAME reached stop!
+      // Smooth sine-eased cinematic Ken Burns — gentle drift on real multi-angle shots or 3-framing fallback
       const ease = 0.5 - 0.5 * Math.cos(frac * Math.PI);
       const m = vista.motion;
-      const shots = [
-        // Shot 0: Wide panoramic establishing drift
-        { sx0: m.sx0, sx1: m.sx1, px0: m.px0, px1: m.px1, py0: m.py0, py1: m.py1 },
-        // Shot 1: Closer intimate scenic detail pan (right-to-left)
-        { sx0: 1.15, sx1: 1.24, px0: 0.045, px1: -0.045, py0: 0.015, py1: -0.020 },
-        // Shot 2: Slow pull-back reveal with gentle vertical crane
-        { sx0: 1.22, sx1: 1.05, px0: -0.035, px1: 0.025, py0: -0.028, py1: 0.018 }
-      ];
+      const shots = hasMultiShots
+        ? [
+            { sx0: 1.03, sx1: 1.10, px0: -0.015, px1: 0.018, py0: 0.008, py1: -0.010 },
+            { sx0: 1.09, sx1: 1.02, px0: 0.018, px1: -0.015, py0: -0.008, py1: 0.010 },
+            { sx0: 1.02, sx1: 1.09, px0: -0.012, px1: 0.014, py0: -0.010, py1: 0.008 }
+          ]
+        : [
+            // Shot 0: Wide panoramic establishing drift
+            { sx0: m.sx0, sx1: m.sx1, px0: m.px0, px1: m.px1, py0: m.py0, py1: m.py1 },
+            // Shot 1: Closer intimate scenic detail pan (right-to-left)
+            { sx0: 1.15, sx1: 1.24, px0: 0.045, px1: -0.045, py0: 0.015, py1: -0.020 },
+            // Shot 2: Slow pull-back reveal with gentle vertical crane
+            { sx0: 1.22, sx1: 1.05, px0: -0.035, px1: 0.025, py0: -0.028, py1: 0.018 }
+          ];
       const sh = shots[(shotIdx || 0) % shots.length];
       const zoom = lerp(sh.sx0, sh.sx1, ease);
       const px = lerp(sh.px0, sh.px1, ease);
@@ -1097,62 +1272,76 @@
       ctx.save();
       ctx.globalAlpha = mapUiAlpha;
 
-      // 1. Subtle unvisited faint guide trace (very delicate so artwork shines)
+      // 1. Subtle unvisited faint guide trace with perspective depth tapering
       ctx.save();
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
-      ctx.beginPath();
-      const totalSamples = 140;
-      for (let i = 0; i <= totalSamples; i++) {
-        const pt = spline.sampleAt(i / totalSamples);
-        const s = toScreen(pt.x, pt.y);
-        if (i === 0) ctx.moveTo(s.x, s.y);
-        else ctx.lineTo(s.x, s.y);
+      const guideSegs = 28;
+      const guideSub = 6;
+      const guideCol = world.id === 'wildwest'
+        ? 'rgba(255, 226, 176, 0.21)'
+        : (world.id === 'cyberpunk' ? 'rgba(130, 236, 255, 0.22)' : 'rgba(244, 248, 255, 0.19)');
+      ctx.strokeStyle = guideCol;
+      ctx.setLineDash([4, 7]);
+      for (let g = 0; g < guideSegs; g++) {
+        const uStart = g / guideSegs;
+        const uEnd = (g + 1) / guideSegs;
+        const midPt = spline.sampleAt((uStart + uEnd) * 0.5);
+        const depth = 0.56 + 0.68 * smoothstep(0.08, 0.90, midPt.y);
+        ctx.lineWidth = 1.65 * depth;
+        ctx.beginPath();
+        for (let k = 0; k <= guideSub; k++) {
+          const pt = spline.sampleAt(lerp(uStart, uEnd, k / guideSub));
+          const s = toScreen(pt.x, pt.y);
+          if (k === 0) ctx.moveTo(s.x, s.y);
+          else ctx.lineTo(s.x, s.y);
+        }
+        ctx.stroke();
       }
-      if (world.id === 'wildwest') {
-        ctx.strokeStyle = 'rgba(255, 226, 176, 0.14)';
-        ctx.lineWidth = 2.0;
-        ctx.setLineDash([4, 6]);
-      } else {
-        ctx.strokeStyle = 'rgba(240, 246, 255, 0.13)';
-        ctx.lineWidth = 1.6;
-        ctx.setLineDash([3, 7]);
-      }
-      ctx.stroke();
       ctx.setLineDash([]);
       ctx.restore();
 
-      // 2. Glowing traversed trail
+      // 2. Perspective-tapered glowing traversed trail (bolder near foreground, finer at distant summit!)
       if (progress > 0.002) {
-        const steps = Math.max(8, Math.round(progress * 150));
+        const chunkCount = Math.max(6, Math.round(progress * 26));
+        const subSteps = 7;
+        const baseAura = world.id === 'wildwest' ? 5.2 : 4.5;
+        const baseCore = world.id === 'wildwest' ? 2.4 : 2.2;
+
         ctx.save();
         ctx.lineCap = 'round';
         ctx.lineJoin = 'round';
-
-        ctx.beginPath();
-        for (let i = 0; i <= steps; i++) {
-          const u = (i / steps) * progress;
-          const pt = spline.sampleAt(u);
-          const s = toScreen(pt.x, pt.y);
-          if (i === 0) ctx.moveTo(s.x, s.y);
-          else ctx.lineTo(s.x, s.y);
-        }
-
-        // Outer soft luminous aura
         ctx.globalCompositeOperation = 'screen';
-        ctx.strokeStyle = world.trailGlow;
-        ctx.shadowColor = world.trailGlow;
-        ctx.shadowBlur = 18;
-        ctx.lineWidth = world.id === 'wildwest' ? 5.5 : 4.2;
-        ctx.globalAlpha = mapUiAlpha * 0.58;
-        ctx.stroke();
 
-        // Crisp luminous core
-        ctx.shadowBlur = 8;
-        ctx.strokeStyle = world.trailCore;
-        ctx.lineWidth = world.id === 'wildwest' ? 2.4 : 2.1;
-        ctx.globalAlpha = mapUiAlpha * 0.94;
-        ctx.stroke();
+        for (let c = 0; c < chunkCount; c++) {
+          const u0 = (c / chunkCount) * progress;
+          const u1 = ((c + 1) / chunkCount) * progress;
+          const midPt = spline.sampleAt((u0 + u1) * 0.5);
+          const depth = 0.54 + 0.74 * smoothstep(0.08, 0.90, midPt.y);
+
+          ctx.beginPath();
+          for (let k = 0; k <= subSteps; k++) {
+            const pt = spline.sampleAt(lerp(u0, u1, k / subSteps));
+            const s = toScreen(pt.x, pt.y);
+            if (k === 0) ctx.moveTo(s.x, s.y);
+            else ctx.lineTo(s.x, s.y);
+          }
+
+          // Outer soft luminous aura
+          ctx.strokeStyle = world.trailGlow;
+          ctx.shadowColor = world.trailGlow;
+          ctx.shadowBlur = 16 * depth;
+          ctx.lineWidth = baseAura * depth;
+          ctx.globalAlpha = mapUiAlpha * 0.56;
+          ctx.stroke();
+
+          // Crisp luminous core
+          ctx.shadowBlur = 7 * depth;
+          ctx.strokeStyle = world.trailCore;
+          ctx.lineWidth = baseCore * depth;
+          ctx.globalAlpha = mapUiAlpha * 0.94;
+          ctx.stroke();
+        }
         ctx.restore();
       }
 
