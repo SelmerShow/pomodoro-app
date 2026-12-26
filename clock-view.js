@@ -133,31 +133,40 @@ function setMode(mode, opts){
   document.querySelectorAll('#modeTabs button').forEach(b=>b.classList.toggle('active', b.dataset.mode===mode));
 
   const isPomo = (mode === 'pomodoro');
+  const isJourney = (mode === 'journey');
   document.body.classList.toggle('mode-pomodoro', isPomo);
+  document.body.classList.toggle('mode-journey', isJourney);
 
-  if(isPomo){
-    if(dom.pomodoroWorkspace){
-      dom.pomodoroWorkspace.style.display = 'flex';
-      dom.pomodoroWorkspace.classList.remove('slide-in-left', 'slide-in-right');
-      void dom.pomodoroWorkspace.offsetWidth;
-      dom.pomodoroWorkspace.classList.add('slide-in-left');
-    }
-    renderPomodoroTimeline();
-    renderPomodoro();
+  if(isJourney){
+    if(state.deepFocus && typeof exitDeepFocus === 'function') exitDeepFocus();
+    if(dom.pomodoroWorkspace) dom.pomodoroWorkspace.style.display = 'none';
+    if(window.JourneyMode && typeof window.JourneyMode.enter === 'function') window.JourneyMode.enter();
   } else {
-    if(dom.pomodoroWorkspace){
-      dom.pomodoroWorkspace.style.display = 'none';
+    if(window.JourneyMode && typeof window.JourneyMode.exit === 'function') window.JourneyMode.exit();
+    if(isPomo){
+      if(dom.pomodoroWorkspace){
+        dom.pomodoroWorkspace.style.display = 'flex';
+        dom.pomodoroWorkspace.classList.remove('slide-in-left', 'slide-in-right');
+        void dom.pomodoroWorkspace.offsetWidth;
+        dom.pomodoroWorkspace.classList.add('slide-in-left');
+      }
+      renderPomodoroTimeline();
+      renderPomodoro();
+    } else {
+      if(dom.pomodoroWorkspace){
+        dom.pomodoroWorkspace.style.display = 'none';
+      }
+      const targets = [dom.ringCluster, dom.digitalTime || document.querySelector('.digital-time')].filter(Boolean);
+      targets.forEach(el => {
+        el.classList.remove('slide-in-left', 'slide-in-right');
+        void el.offsetWidth;
+        el.classList.add('slide-in-right');
+      });
+      renderClock();
     }
-    const targets = [dom.ringCluster, dom.digitalTime || document.querySelector('.digital-time')].filter(Boolean);
-    targets.forEach(el => {
-      el.classList.remove('slide-in-left', 'slide-in-right');
-      void el.offsetWidth;
-      el.classList.add('slide-in-right');
-    });
-    renderClock();
   }
 
-  if(state.deepFocus){
+  if(state.deepFocus && !isJourney){
     enterDeepFocus();
   }
   if(!opts.skipSave) saveSettingsToStorage();

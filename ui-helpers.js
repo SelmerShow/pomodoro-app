@@ -375,13 +375,29 @@ function ensureAudio(){
 }
 function makeNoiseBuffer(seconds, shape){
   const bufferSize=Math.floor(seconds*audioCtx.sampleRate);
-  const buffer=audioCtx.createBuffer(1,bufferSize,audioCtx.sampleRate);
-  const data=buffer.getChannelData(0);
-  let last=0;
-  for(let i=0;i<bufferSize;i++){
-    const white=Math.random()*2-1;
-    if(shape==='brown'){ last=(last+0.02*white)/1.02; data[i]=last*3.2; }
-    else data[i]=white;
+  const buffer=audioCtx.createBuffer(2,bufferSize,audioCtx.sampleRate);
+  for(let ch=0; ch<2; ch++){
+    const data=buffer.getChannelData(ch);
+    let last=0;
+    let b0=0,b1=0,b2=0,b3=0,b4=0,b5=0,b6=0;
+    for(let i=0;i<bufferSize;i++){
+      const white=Math.random()*2-1;
+      if(shape==='brown'){
+        last=(last+0.02*white)/1.02;
+        data[i]=Math.max(-1, Math.min(1, last*3.5));
+      } else if(shape==='pink'){
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11));
+        b6 = white * 0.115926;
+      } else {
+        data[i]=white;
+      }
+    }
   }
   return buffer;
 }
@@ -423,42 +439,31 @@ function startCyberpunkRain(){
   ensureAudio(); stopPreset(0.4);
   const now=audioCtx.currentTime;
   const g=audioCtx.createGain(); g.gain.value=0; g.connect(getAmbientGainNode());
-  g.gain.linearRampToValueAtTime(1, now+1.2);
+  g.gain.linearRampToValueAtTime(1, now+1.5);
   const cleanupFns=[];
-  const noise=audioCtx.createBufferSource(); noise.buffer=makeNoiseBuffer(3,'white'); noise.loop=true;
-  const hp=audioCtx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=1600;
-  const lp=audioCtx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=7200;
-  const noiseGain=audioCtx.createGain(); noiseGain.gain.value=0.2;
-  noise.connect(hp); hp.connect(lp); lp.connect(noiseGain); noiseGain.connect(g); noise.start();
-  cleanupFns.push(()=>{ try{noise.stop();}catch(e){} });
-  const sub=audioCtx.createOscillator(); sub.type='sine'; sub.frequency.value=46;
-  const subGain=audioCtx.createGain(); subGain.gain.value=0.045;
-  sub.connect(subGain); subGain.connect(g); sub.start();
-  cleanupFns.push(()=>{ try{sub.stop();}catch(e){} });
-  let blipTimer=null, alive=true;
-  function scheduleBlip(){
-    const delay=260+Math.random()*820;
-    blipTimer=setTimeout(()=>{
-      if(!alive) return;
-      const t=audioCtx.currentTime;
-      const o=audioCtx.createOscillator(); o.type='square';
-      const steps=[0,2,3,5,7,9,10];
-      const semis=steps[Math.floor(Math.random()*steps.length)]-6;
-      const baseFreq=440*Math.pow(2, semis/12);
-      o.frequency.value=baseFreq;
-      const og=audioCtx.createGain();
-      og.gain.setValueAtTime(0,t);
-      og.gain.linearRampToValueAtTime(0.045, t+0.008);
-      og.gain.exponentialRampToValueAtTime(0.0001, t+0.16);
-      const bp=audioCtx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=baseFreq*2; bp.Q.value=7;
-      o.connect(bp); bp.connect(og); og.connect(g);
-      o.start(t); o.stop(t+0.2);
-      scheduleBlip();
-    }, delay);
-  }
-  scheduleBlip();
+
+  // Soft stereo rain patter on glass/neon pavement
+  const rain=audioCtx.createBufferSource(); rain.buffer=makeNoiseBuffer(4,'pink'); rain.loop=true;
+  const hp=audioCtx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=950;
+  const lp=audioCtx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=5400;
+  const rg=audioCtx.createGain(); rg.gain.value=0.18;
+  rain.connect(hp); hp.connect(lp); lp.connect(rg); rg.connect(g); rain.start();
+  cleanupFns.push(()=>{ try{rain.stop();}catch(e){} });
+
+  // Warm Blade Runner analog drone pad (velvety low-passed sawtooth/sine chord)
+  [65.41, 98.00, 146.83, 196.00].forEach((f, i) => {
+    const o=audioCtx.createOscillator(); o.type=i===0?'sine':'triangle'; o.frequency.value=f;
+    const flt=audioCtx.createBiquadFilter(); flt.type='lowpass'; flt.frequency.value=320 + i*45;
+    const lfo=audioCtx.createOscillator(); lfo.frequency.value=0.04 + i*0.013;
+    const lfoG=audioCtx.createGain(); lfoG.gain.value=2.4;
+    lfo.connect(lfoG); lfoG.connect(o.detune);
+    const og=audioCtx.createGain(); og.gain.value=0.055 / (i*0.45 + 1);
+    o.connect(flt); flt.connect(og); og.connect(g);
+    o.start(); lfo.start();
+    cleanupFns.push(()=>{ try{o.stop();}catch(e){} try{lfo.stop();}catch(e){} });
+  });
+
   currentPresetNodes={ stop(fade){
-    alive=false; if(blipTimer) clearTimeout(blipTimer);
     const t=audioCtx.currentTime;
     g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value,t); g.gain.linearRampToValueAtTime(0,t+fade);
     setTimeout(()=>cleanupFns.forEach(fn=>fn()), fade*1000+120);
@@ -472,7 +477,7 @@ function startSimpleNoise(type, gainVal, filterType, filterFreq){
   const g=audioCtx.createGain(); g.gain.value=0; g.connect(getAmbientGainNode());
   g.gain.linearRampToValueAtTime(1, now+0.8);
   const noise=audioCtx.createBufferSource();
-  const noiseShape = (type==='blackNoise') ? 'brown' : ((type==='pinkNoise') ? 'pink' : 'white');
+  const noiseShape = (type==='blackNoise' || type==='brownNoise') ? 'brown' : ((type==='pinkNoise') ? 'pink' : 'white');
   noise.buffer=makeNoiseBuffer(4, noiseShape);
   noise.loop=true;
 
@@ -542,17 +547,212 @@ function startOcean(){
   currentPresetName='ocean';
 }
 
+function startAlpineWind(){
+  ensureAudio(); stopPreset(0.4);
+  const now=audioCtx.currentTime;
+  const g=audioCtx.createGain(); g.gain.value=0; g.connect(getAmbientGainNode());
+  g.gain.linearRampToValueAtTime(1, now+1.5);
+  const cleanupFns=[];
+
+  const wind=audioCtx.createBufferSource(); wind.buffer=makeNoiseBuffer(5,'pink'); wind.loop=true;
+  const bp=audioCtx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value=340; bp.Q.value=1.2;
+  const lfo=audioCtx.createOscillator(); lfo.frequency.value=0.07;
+  const lfoG=audioCtx.createGain(); lfoG.gain.value=170;
+  lfo.connect(lfoG); lfoG.connect(bp.frequency);
+  const wg=audioCtx.createGain(); wg.gain.value=0.28;
+  wind.connect(bp); bp.connect(wg); wg.connect(g);
+  wind.start(); lfo.start();
+  cleanupFns.push(()=>{ try{wind.stop();}catch(e){} try{lfo.stop();}catch(e){} });
+
+  const falls=audioCtx.createBufferSource(); falls.buffer=makeNoiseBuffer(4,'brown'); falls.loop=true;
+  const lp=audioCtx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=650;
+  const fg=audioCtx.createGain(); fg.gain.value=0.18;
+  falls.connect(lp); lp.connect(fg); fg.connect(g); falls.start();
+  cleanupFns.push(()=>{ try{falls.stop();}catch(e){} });
+
+  currentPresetNodes={ stop(fade){
+    const t=audioCtx.currentTime;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value,t); g.gain.linearRampToValueAtTime(0,t+fade);
+    setTimeout(()=>cleanupFns.forEach(fn=>fn()), fade*1000+120);
+  }};
+  currentPresetName='alpineWind';
+}
+
+function startKyotoBreeze(){
+  ensureAudio(); stopPreset(0.4);
+  const now=audioCtx.currentTime;
+  const g=audioCtx.createGain(); g.gain.value=0; g.connect(getAmbientGainNode());
+  g.gain.linearRampToValueAtTime(1, now+1.4);
+  const cleanupFns=[];
+
+  const breeze=audioCtx.createBufferSource(); breeze.buffer=makeNoiseBuffer(5,'pink'); breeze.loop=true;
+  const hp=audioCtx.createBiquadFilter(); hp.type='highpass'; hp.frequency.value=450;
+  const lp=audioCtx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=2400;
+  const lfo=audioCtx.createOscillator(); lfo.frequency.value=0.09;
+  const lfoG=audioCtx.createGain(); lfoG.gain.value=600;
+  lfo.connect(lfoG); lfoG.connect(lp.frequency);
+  const bg=audioCtx.createGain(); bg.gain.value=0.14;
+  breeze.connect(hp); hp.connect(lp); lp.connect(bg); bg.connect(g);
+  breeze.start(); lfo.start();
+  cleanupFns.push(()=>{ try{breeze.stop();}catch(e){} try{lfo.stop();}catch(e){} });
+
+  const stream=audioCtx.createBufferSource(); stream.buffer=makeNoiseBuffer(4,'brown'); stream.loop=true;
+  const slp=audioCtx.createBiquadFilter(); slp.type='lowpass'; slp.frequency.value=420;
+  const sg=audioCtx.createGain(); sg.gain.value=0.14;
+  stream.connect(slp); slp.connect(sg); sg.connect(g); stream.start();
+  cleanupFns.push(()=>{ try{stream.stop();}catch(e){} });
+
+  let chimeTimer=null, alive=true;
+  const pentatonic=[293.66, 329.63, 440.0, 493.88, 587.33, 659.25];
+  function scheduleChime(){
+    chimeTimer=setTimeout(()=>{
+      if(!alive || !audioCtx) return;
+      const t=audioCtx.currentTime;
+      const freq=pentatonic[Math.floor(Math.random()*pentatonic.length)];
+      const o=audioCtx.createOscillator(); o.type='sine'; o.frequency.value=freq;
+      const o2=audioCtx.createOscillator(); o2.type='triangle'; o2.frequency.value=freq*2.0;
+      const cg=audioCtx.createGain();
+      cg.gain.setValueAtTime(0.0001, t);
+      cg.gain.linearRampToValueAtTime(0.045, t+0.04);
+      cg.gain.exponentialRampToValueAtTime(0.0001, t+3.2);
+      const cg2=audioCtx.createGain(); cg2.gain.value=0.18;
+      o.connect(cg); o2.connect(cg2); cg2.connect(cg); cg.connect(g);
+      o.start(t); o2.start(t); o.stop(t+3.3); o2.stop(t+3.3);
+      scheduleChime();
+    }, 3800 + Math.random()*5200);
+  }
+  scheduleChime();
+
+  currentPresetNodes={ stop(fade){
+    alive=false; if(chimeTimer) clearTimeout(chimeTimer);
+    const t=audioCtx.currentTime;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value,t); g.gain.linearRampToValueAtTime(0,t+fade);
+    setTimeout(()=>cleanupFns.forEach(fn=>fn()), fade*1000+120);
+  }};
+  currentPresetName='kyotoBreeze';
+}
+
+function startDeepSpace(){
+  ensureAudio(); stopPreset(0.4);
+  const now=audioCtx.currentTime;
+  const g=audioCtx.createGain(); g.gain.value=0; g.connect(getAmbientGainNode());
+  g.gain.linearRampToValueAtTime(1, now+1.8);
+  const cleanupFns=[];
+
+  [55, 82.41, 110, 164.81].forEach((f,i)=>{
+    const o=audioCtx.createOscillator(); o.type='sine'; o.frequency.value=f;
+    const lfo=audioCtx.createOscillator(); lfo.frequency.value=0.03+i*0.011;
+    const lfoG=audioCtx.createGain(); lfoG.gain.value=3.2;
+    lfo.connect(lfoG); lfoG.connect(o.detune);
+    const og=audioCtx.createGain(); og.gain.value=0.12/(i*0.55+1);
+    o.connect(og); og.connect(g);
+    o.start(); lfo.start();
+    cleanupFns.push(()=>{ try{o.stop();}catch(e){} try{lfo.stop();}catch(e){} });
+  });
+
+  const sub=audioCtx.createBufferSource(); sub.buffer=makeNoiseBuffer(5,'brown'); sub.loop=true;
+  const lp=audioCtx.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=260;
+  const sg=audioCtx.createGain(); sg.gain.value=0.22;
+  sub.connect(lp); lp.connect(sg); sg.connect(g); sub.start();
+  cleanupFns.push(()=>{ try{sub.stop();}catch(e){} });
+
+  currentPresetNodes={ stop(fade){
+    const t=audioCtx.currentTime;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value,t); g.gain.linearRampToValueAtTime(0,t+fade);
+    setTimeout(()=>cleanupFns.forEach(fn=>fn()), fade*1000+120);
+  }};
+  currentPresetName='deepSpace';
+}
+
+function startWesternTrain(){
+  ensureAudio(); stopPreset(0.4);
+  const now=audioCtx.currentTime;
+  const g=audioCtx.createGain(); g.gain.value=0; g.connect(getAmbientGainNode());
+  g.gain.linearRampToValueAtTime(1, now+1.5);
+  const cleanupFns=[];
+
+  // Warm muffled canyon wind & cabin bed (stereo brown noise)
+  const bed=audioCtx.createBufferSource(); bed.buffer=makeNoiseBuffer(6,'brown'); bed.loop=true;
+  const bedLp=audioCtx.createBiquadFilter(); bedLp.type='lowpass'; bedLp.frequency.value=320;
+  const bedG=audioCtx.createGain(); bedG.gain.value=0.34;
+  bed.connect(bedLp); bedLp.connect(bedG); bedG.connect(g); bed.start();
+  cleanupFns.push(()=>{ try{bed.stop();}catch(e){} });
+
+  // Soft desert breeze high-shelf layer
+  const wind=audioCtx.createBufferSource(); wind.buffer=makeNoiseBuffer(5,'pink'); wind.loop=true;
+  const windBp=audioCtx.createBiquadFilter(); windBp.type='bandpass'; windBp.frequency.value=640; windBp.Q.value=2.4;
+  const windLfo=audioCtx.createOscillator(); windLfo.frequency.value=0.09;
+  const windLfoG=audioCtx.createGain(); windLfoG.gain.value=220;
+  windLfo.connect(windLfoG); windLfoG.connect(windBp.frequency);
+  const windG=audioCtx.createGain(); windG.gain.value=0.09;
+  wind.connect(windBp); windBp.connect(windG); windG.connect(g);
+  wind.start(); windLfo.start();
+  cleanupFns.push(()=>{ try{wind.stop();}catch(e){} try{windLfo.stop();}catch(e){} });
+
+  // Gentle rhythmic wooden-sleeper railway cadence (da-dum... da-dum...)
+  const chugBuf = makeNoiseBuffer(2, 'brown');
+  let stopped = false;
+  let timerId = null;
+  function scheduleRailPulse(){
+    if(stopped || !audioCtx) return;
+    const t = audioCtx.currentTime;
+    [0, 0.22].forEach((offset, idx)=>{
+      const s=audioCtx.createBufferSource(); s.buffer=chugBuf;
+      const bp=audioCtx.createBiquadFilter(); bp.type='bandpass'; bp.frequency.value = idx===0 ? 135 : 175; bp.Q.value=1.8;
+      const pg=audioCtx.createGain();
+      pg.gain.setValueAtTime(0.0001, t+offset);
+      pg.gain.linearRampToValueAtTime(idx===0 ? 0.24 : 0.16, t+offset+0.035);
+      pg.gain.exponentialRampToValueAtTime(0.0001, t+offset+0.20);
+      s.connect(bp); bp.connect(pg); pg.connect(g);
+      s.start(t+offset, Math.random()*0.6, 0.24);
+    });
+    timerId = setTimeout(scheduleRailPulse, 960 + Math.random()*60);
+  }
+  scheduleRailPulse();
+  cleanupFns.push(()=>{ stopped=true; if(timerId) clearTimeout(timerId); });
+
+  currentPresetNodes={ stop(fade){
+    const t=audioCtx.currentTime;
+    g.gain.cancelScheduledValues(t); g.gain.setValueAtTime(g.gain.value,t); g.gain.linearRampToValueAtTime(0,t+fade);
+    setTimeout(()=>cleanupFns.forEach(fn=>fn()), fade*1000+120);
+  }};
+  currentPresetName='westernTrain';
+}
+
+function playJourneyChime(kind){
+  ensureAudio();
+  if(!audioCtx) return;
+  const t=audioCtx.currentTime;
+  const out=getAlarmGainNode();
+  const notes = kind === 'summit' ? [392.0, 493.88, 587.33, 783.99] : [432.0, 648.0];
+  notes.forEach((f, idx)=>{
+    const o=audioCtx.createOscillator(); o.type='sine'; o.frequency.value=f;
+    const g=audioCtx.createGain();
+    const st=t + idx*(kind==='summit'?0.18:0.12);
+    g.gain.setValueAtTime(0.0001, st);
+    g.gain.linearRampToValueAtTime(kind==='summit'?0.16:0.14, st+0.06);
+    g.gain.exponentialRampToValueAtTime(0.0001, st+(kind==='summit'?3.6:2.6));
+    o.connect(g); g.connect(out);
+    o.start(st); o.stop(st+(kind==='summit'?3.8:2.8));
+  });
+}
+
 function selectPreset(name, opts){
   opts = opts || {};
   document.querySelectorAll('.preset-btn').forEach(b=>b.classList.toggle('active', b.dataset.preset===name));
   if(name==='off'){ stopPreset(0.6); if(!opts.skipSave) saveSettingsToStorage(); return; }
-  if(name==='whiteNoise') startSimpleNoise('whiteNoise', 0.18, 'lowpass', 8000);
-  else if(name==='blackNoise') startSimpleNoise('blackNoise', 0.28, 'lowpass', 350);
-  else if(name==='pinkNoise') startSimpleNoise('pinkNoise', 0.22, 'lowpass', 5000);
+  if(name==='brownNoise') startSimpleNoise('brownNoise', 0.36, 'lowpass', 520);
+  else if(name==='whiteNoise') startSimpleNoise('whiteNoise', 0.18, 'lowpass', 8000);
+  else if(name==='blackNoise') startSimpleNoise('blackNoise', 0.28, 'lowpass', 240);
+  else if(name==='pinkNoise') startSimpleNoise('pinkNoise', 0.24, 'lowpass', 4800);
   else if(name==='rain') startRain();
   else if(name==='ocean') startOcean();
   else if(name==='bioGreen') startBioGreen();
   else if(name==='cyberpunkRain') startCyberpunkRain();
+  else if(name==='alpineWind') startAlpineWind();
+  else if(name==='kyotoBreeze') startKyotoBreeze();
+  else if(name==='deepSpace') startDeepSpace();
+  else if(name==='westernTrain') startWesternTrain();
   if(!opts.skipSave) saveSettingsToStorage();
 }
 function playUiSound(type){

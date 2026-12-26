@@ -11,11 +11,12 @@
 <link rel="apple-touch-icon" sizes="180x180" href="favicon_io/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@500;700;800;900&family=Rajdhani:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@200;300;400;600;700;800&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="journey.css">
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -60,6 +61,7 @@
   <nav class="mode-tabs" id="modeTabs">
     <button data-mode="clock" class="active">SAAT</button>
     <button data-mode="pomodoro">POMODORO</button>
+    <button data-mode="journey">YOLCULUK</button>
   </nav>
 
   <main class="cockpit">
@@ -480,6 +482,14 @@
             <button class="theme-swatch" id="customGradientPreviewBtn" data-theme="custom" style="width:34px; height:34px; background:linear-gradient(135deg,#d946ef,#00f0ff);" title="Uygula"></button>
           </div>
         </div>
+
+        <button class="journey-launch-card" id="openJourneyFromSettingsBtn" type="button">
+          <div>
+            <strong>🏔 YOLCULUK MODU (2D İLLÜSTRASYON)</strong>
+            <small>Alpler · Kyoto · Siberpunk · Vahşi Batı Treni · Mola Manzaraları</small>
+          </div>
+          <span style="font-size:1.1rem; color:#f4c15d;">➔</span>
+        </button>
       </div>
 
     <div class="settings-section">
@@ -835,9 +845,14 @@
     <div class="panel sound-panel" id="soundPanel" style="border:none; padding:0; background:none;">
       <div class="sound-presets" id="soundPresets">
         <button class="preset-btn active" data-preset="off">SESSİZ</button>
+        <button class="preset-btn" data-preset="brownNoise">BROWN NOISE</button>
         <button class="preset-btn" data-preset="whiteNoise">WHITE NOISE</button>
         <button class="preset-btn" data-preset="blackNoise">BLACK NOISE</button>
         <button class="preset-btn" data-preset="pinkNoise">PINK NOISE</button>
+        <button class="preset-btn" data-preset="alpineWind">ALP RÜZGÂRI</button>
+        <button class="preset-btn" data-preset="kyotoBreeze">KYOTO ESİNTİSİ</button>
+        <button class="preset-btn" data-preset="westernTrain">VAHŞİ BATI TRENİ</button>
+        <button class="preset-btn" data-preset="deepSpace">DERİN UZAY</button>
         <button class="preset-btn" data-preset="rain">RAIN</button>
         <button class="preset-btn" data-preset="ocean">OCEAN</button>
         <button class="preset-btn" data-preset="bioGreen">BIO-GREEN</button>
@@ -894,11 +909,254 @@
 
 <div class="toast-container" id="toastContainer"></div>
 
+<!-- ============================================================
+     YOLCULUK (JOURNEY) MODU — 2D İLLÜSTRASYON & MANZARA GALERİSİ
+     ============================================================ -->
+<section class="journey-stage" id="journeyStage" aria-label="Yolculuk Pomodoro Modu">
+  <canvas class="journey-canvas-2d" id="journeyCanvas2D"></canvas>
+  <div class="journey-vignette"></div>
+
+  <!-- Minimal Top-Left HUD -->
+  <div class="journey-hud">
+    <div class="journey-status-label" id="jStatusLabel">HAZIR</div>
+    <div class="journey-timer-display" id="jTimerDisplay">50:00</div>
+    <div class="journey-segments" id="jSegments"></div>
+    <div class="journey-meta">
+      <div class="journey-meta-row">
+        <span class="journey-meta-key" id="jMetricKey">RAKIM</span>
+        <span class="journey-meta-val" id="jMetricVal">0 M</span>
+      </div>
+      <div class="journey-meta-row">
+        <span class="journey-meta-key" id="jNextKey">HEDEF</span>
+        <span class="journey-meta-val" id="jNextVal">AŞAĞI GÖL</span>
+      </div>
+    </div>
+    <button class="journey-overtime-hint" id="jOvertimeHint" type="button">MOLAYA GEÇ ➔</button>
+  </div>
+
+  <!-- Break Vista Caption & Angle Switcher (only visible in Break / Vista mode) -->
+  <div class="journey-vista-badge" id="jVistaBadge">
+    <button class="j-vista-arrow" id="jVistaPrevBtn" type="button" title="Önceki Manzara (←)">‹</button>
+    <span class="j-vista-title" id="jVistaTitle">MANZARA 1/3 · GÖL KIYISI</span>
+    <div class="j-vista-dots" id="jVistaDots">
+      <button class="j-vista-dot active" type="button" aria-label="Manzara 1"></button>
+      <button class="j-vista-dot" type="button" aria-label="Manzara 2"></button>
+      <button class="j-vista-dot" type="button" aria-label="Manzara 3"></button>
+    </div>
+    <button class="j-vista-arrow" id="jVistaNextBtn" type="button" title="Sonraki Manzara (→)">›</button>
+  </div>
+
+  <!-- Top-Right Auto-Hide Bar -->
+  <div class="journey-top-bar">
+    <span class="j-time-badge" id="jTimeBadge">ŞAFAK · 07:30</span>
+    <button class="j-pill-btn" id="jFullscreenBtn" type="button" title="Tam Ekran (F)">
+      <svg viewBox="0 0 24 24"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"></path></svg>
+      <span>Tam Ekran</span>
+    </button>
+    <button class="j-pill-btn" id="jExitBtn" type="button" title="Pomodoro Ekranına Dön">
+      <svg viewBox="0 0 24 24"><path d="M18 6L6 18M6 6l12 12"></path></svg>
+      <span>Çıkış</span>
+    </button>
+  </div>
+
+  <!-- Quick Sound Popover -->
+  <div class="journey-sound-popover" id="journeySoundPopover">
+    <div class="j-pop-head">
+      <span>🎧 ORTAM & ODAK SESLERİ</span>
+      <button class="j-drawer-close" id="jSoundPopClose" type="button">&times;</button>
+    </div>
+    <div class="j-sound-grid">
+      <button class="preset-btn active" data-preset="off" type="button">SESSİZ</button>
+      <button class="preset-btn" data-preset="brownNoise" type="button">BROWN NOISE</button>
+      <button class="preset-btn" data-preset="whiteNoise" type="button">WHITE NOISE</button>
+      <button class="preset-btn" data-preset="pinkNoise" type="button">PINK NOISE</button>
+      <button class="preset-btn" data-preset="blackNoise" type="button">BLACK NOISE</button>
+      <button class="preset-btn" data-preset="alpineWind" type="button">ALP RÜZGÂRI</button>
+      <button class="preset-btn" data-preset="kyotoBreeze" type="button">KYOTO ESİNTİSİ</button>
+      <button class="preset-btn" data-preset="cyberpunkRain" type="button">SİBER YAĞMUR</button>
+      <button class="preset-btn" data-preset="westernTrain" type="button">VAHŞİ BATI TRENİ</button>
+      <button class="preset-btn" data-preset="rain" type="button">YAĞMUR</button>
+      <button class="preset-btn" data-preset="ocean" type="button">OKYANUS</button>
+      <button class="preset-btn" data-preset="bioGreen" type="button">BIO-GREEN</button>
+    </div>
+    <div class="j-vol-row">
+      <span>Ses Düzeyi</span>
+      <input type="range" id="jVolumeSlider" min="0" max="1" step="0.01" value="0.55">
+    </div>
+  </div>
+
+  <!-- Floating Auto-Hide Control Dock -->
+  <div class="journey-control-dock">
+    <button class="j-primary-btn" id="jStartPauseBtn" type="button">▶ BAŞLAT</button>
+    <button class="j-pill-btn" id="jResetBtn" type="button" title="Yolculuğu Sıfırla">
+      <svg viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path><path d="M3 3v5h5"></path></svg>
+    </button>
+    <button class="j-pill-btn" id="jSkipBtn" type="button" title="Sonraki Etap">
+      <svg viewBox="0 0 24 24"><polygon points="5 4 15 12 5 20 5 4"></polygon><line x1="19" y1="5" x2="19" y2="19"></line></svg>
+    </button>
+
+    <span class="j-dock-sep"></span>
+
+    <div class="j-concept-pills" role="group" aria-label="Konsept Seçimi">
+      <button class="j-concept-btn active" data-concept="alpine" type="button">🏔 Alpler</button>
+      <button class="j-concept-btn" data-concept="kyoto" type="button">🌸 Kyoto</button>
+      <button class="j-concept-btn" data-concept="cyberpunk" type="button">🌃 Siberpunk</button>
+      <button class="j-concept-btn" data-concept="wildwest" type="button">🚂 Vahşi Batı</button>
+    </div>
+
+    <span class="j-dock-sep"></span>
+
+    <button class="j-pill-btn" id="jVistaBtn" type="button" title="Mola Manzaralarını Önizle (V)">
+      <svg viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle></svg>
+      <span>Manzara</span>
+    </button>
+
+    <button class="j-pill-btn" id="jSoundBtn" type="button" title="Ortam Sesi">
+      <svg viewBox="0 0 24 24"><path d="M3 18v-6a9 9 0 0 1 18 0v6"></path><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"></path></svg>
+      <span>Ses</span>
+    </button>
+    <button class="j-pill-btn" id="jSettingsBtn" type="button" title="Yolculuk Ayarları">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2-1.5-2-3.4-2.3.9a7.7 7.7 0 0 0-1.7-1L15 3.4h-4l-.4 2.6a7.7 7.7 0 0 0-1.7 1l-2.3-.9-2 3.4L6.6 11a7.6 7.6 0 0 0 0 2l-2 1.5 2 3.4 2.3-.9c.5.4 1.1.75 1.7 1l.4 2.6h4l.4-2.6c.6-.25 1.2-.6 1.7-1l2.3.9 2-3.4-2-1.5z"></path></svg>
+      <span>Ayarlar</span>
+    </button>
+  </div>
+
+  <!-- Right Slide-Over Journey Settings Drawer -->
+  <aside class="journey-drawer" id="journeyDrawer">
+    <div class="j-drawer-head">
+      <span>YOLCULUK AYARLARI</span>
+      <button class="j-drawer-close" id="jDrawerClose" type="button">&times;</button>
+    </div>
+    <div class="j-drawer-body">
+      <!-- Toplam Süre & Etap Ayarları -->
+      <div class="j-sec">
+        <span class="j-sec-title">Toplam Süre & Rota Planı</span>
+        <div class="j-preset-chips j-hours-grid">
+          <button class="j-chip j-hours-chip" data-hours="1" type="button">1s</button>
+          <button class="j-chip j-hours-chip" data-hours="2" type="button">2s</button>
+          <button class="j-chip j-hours-chip active" data-hours="3" type="button">3s</button>
+          <button class="j-chip j-hours-chip" data-hours="4" type="button">4s</button>
+          <button class="j-chip j-hours-chip" data-hours="5" type="button">5s</button>
+          <button class="j-chip j-hours-chip" data-hours="6" type="button">6s</button>
+        </div>
+        <div class="j-row">
+          <div><span>Toplam Süre (Saat)</span><small>Rota ve duraklar süreye göre ölçeklenir</small></div>
+          <input class="j-num-input" id="jTotalHoursInput" type="number" min="0.5" max="12" step="0.5" value="3">
+        </div>
+        <div class="j-preset-chips">
+          <button class="j-chip j-dur-chip" data-focus="25" data-break="5" type="button">25 / 5</button>
+          <button class="j-chip j-dur-chip active" data-focus="50" data-break="10" type="button">50 / 10</button>
+          <button class="j-chip j-dur-chip" data-focus="45" data-break="15" type="button">45 / 15</button>
+          <button class="j-chip j-dur-chip" data-focus="60" data-break="10" type="button">60 / 10</button>
+        </div>
+        <div class="j-row">
+          <span>Odak Süresi (dk)</span>
+          <input class="j-num-input" id="jFocusMinInput" type="number" min="1" max="180" value="50">
+        </div>
+        <div class="j-row">
+          <span>Mola Süresi (dk)</span>
+          <input class="j-num-input" id="jBreakMinInput" type="number" min="1" max="60" value="10">
+        </div>
+        <div class="j-duration-summary" id="jDurationSummary">3 Odak (50dk) + 3 Mola (10dk) · Toplam 3 Saat</div>
+      </div>
+
+      <!-- Akış & Bildirim -->
+      <div class="j-sec">
+        <span class="j-sec-title">Akış & Mola Manzaraları</span>
+        <div class="j-row">
+          <div><span>Mola Manzara Galerisi</span><small>Molada temaya özel canlı 2D manzaralar döner</small></div>
+          <label class="switch"><input type="checkbox" id="jBreakVistaToggle" checked><span class="switch-track"></span><span class="switch-thumb"></span></label>
+        </div>
+        <div class="j-row">
+          <div><span>Otomatik Etap Geçişi</span><small>Kapalıysa süre bitince Fazla Çalışma (+) sayar</small></div>
+          <label class="switch"><input type="checkbox" id="jAutoAdvanceToggle" checked><span class="switch-track"></span><span class="switch-thumb"></span></label>
+        </div>
+        <div class="j-row">
+          <div><span>3-2-1 Başlangıç Geri Sayımı</span><small>İlk başlatmada "3 SN İÇİNDE" sayar</small></div>
+          <label class="switch"><input type="checkbox" id="jCountdownToggle" checked><span class="switch-track"></span><span class="switch-thumb"></span></label>
+        </div>
+        <div class="j-row">
+          <div><span>Durak Ulaşım Çanı</span><small>Her durağa ve zirveye varınca yumuşak zil</small></div>
+          <label class="switch"><input type="checkbox" id="jChimeToggle" checked><span class="switch-track"></span><span class="switch-thumb"></span></label>
+        </div>
+        <div class="j-row">
+          <div><span>Konsepte Uygun Atmosfer Sesi</span><small>Tema değişince ilgili sesi otomatik açar</small></div>
+          <label class="switch"><input type="checkbox" id="jAutoSoundToggle"><span class="switch-track"></span><span class="switch-thumb"></span></label>
+        </div>
+      </div>
+
+      <!-- Gece / Gündüz & Konum -->
+      <div class="j-sec">
+        <span class="j-sec-title">Gece / Gündüz & Atmosfer</span>
+        <div class="j-row">
+          <div><span>Gece-Gündüz Geçişi</span><small>Pürüzsüz atmosferik ışık ve yıldız geçişi</small></div>
+          <label class="switch"><input type="checkbox" id="jDayNightToggle" checked><span class="switch-track"></span><span class="switch-thumb"></span></label>
+        </div>
+
+        <div id="jDayNightDetails" style="display:flex; flex-direction:column; gap:10px;">
+          <div class="j-row">
+            <span>Işık Modu</span>
+            <select class="j-select" id="jDayNightModeSelect">
+              <option value="journey">Yolculuk İlerlemesine Göre</option>
+              <option value="ambient">Sürekli Arka Plan Döngüsü (12 dk)</option>
+              <option value="location">Konum & Yerel Saate Göre</option>
+              <option value="manual">Manuel Saat / Sabit</option>
+            </select>
+          </div>
+
+          <div id="jLocationWrap" style="display:none; flex-direction:column; gap:6px;">
+            <div class="j-row">
+              <small id="jLocationStatus">Yerel PC saati kullanılıyor</small>
+              <button class="j-loc-btn" id="jRequestLocationBtn" type="button">📍 Konumu Al</button>
+            </div>
+          </div>
+
+          <div id="jManualHourWrap" style="display:none; flex-direction:column; gap:8px;">
+            <div class="j-preset-chips">
+              <button class="j-chip j-time-preset" data-hour="6.4" type="button">Şafak</button>
+              <button class="j-chip j-time-preset" data-hour="12.0" type="button">Gündüz</button>
+              <button class="j-chip j-time-preset" data-hour="18.0" type="button">Batım</button>
+              <button class="j-chip j-time-preset" data-hour="23.0" type="button">Gece</button>
+            </div>
+            <div class="j-slider-wrap">
+              <div class="j-slider-head"><span>Işık Saati</span><b id="jManualHourValue">07:30</b></div>
+              <input type="range" id="jManualHourSlider" min="0" max="24" step="0.1" value="7.5">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Görsel Katmanlar -->
+      <div class="j-sec">
+        <span class="j-sec-title">Görsel Katmanlar</span>
+        <div class="j-row">
+          <div><span>Parçacık Efektleri</span><small>Kar, sakura yaprağı, siber yağmur, çöl tozu</small></div>
+          <label class="switch"><input type="checkbox" id="jParticlesToggle" checked><span class="switch-track"></span><span class="switch-thumb"></span></label>
+        </div>
+        <div class="j-row">
+          <div><span>Harita Durak Etiketleri</span><small>İstasyon, köprü ve zirve isimleri</small></div>
+          <label class="switch"><input type="checkbox" id="jLabelsToggle" checked><span class="switch-track"></span><span class="switch-thumb"></span></label>
+        </div>
+        <div class="j-row">
+          <div><span>Yumuşak Paralaks</span><small>Fare hareketine hafif derinlik tepkisi</small></div>
+          <label class="switch"><input type="checkbox" id="jParallaxToggle" checked><span class="switch-track"></span><span class="switch-thumb"></span></label>
+        </div>
+        <div class="j-row">
+          <div><span>Kontrolleri Otomatik Gizle</span><small>3 sn sonra Meet paylaşımı için temiz ekran</small></div>
+          <label class="switch"><input type="checkbox" id="jAutoHideToggle" checked><span class="switch-track"></span><span class="switch-thumb"></span></label>
+        </div>
+      </div>
+    </div>
+  </aside>
+</section>
+
 <script src="ui-helpers.js"></script>
 <script src="firebase-sync.js"></script>
 <script src="clock-view.js"></script>
 <script src="timer-visuals.js"></script>
 <script src="pomodoro-timer.js"></script>
 <script src="deep-focus.js"></script>
+<script src="journey-2d-engine.js"></script>
+<script src="journey-mode.js"></script>
 </body>
 </html>
