@@ -28,6 +28,19 @@ function initFirebaseSync(){
       // Set auth persistence to LOCAL
       auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL).catch(e => console.warn("Auth persistence error:", e));
 
+      // Handle Google redirect sign-in return (mobile/PWA fallback)
+      auth.getRedirectResult().then((result) => {
+        if(result && result.user){
+          if(typeof showToast === 'function') showToast('Google hesabı ile giriş yapıldı!');
+        }
+      }).catch((error) => {
+        if(error && error.code){
+          console.error('GOOGLE REDIRECT AUTH ERROR:', error.code, error.message);
+          const errEl = document.getElementById('authErrorMsg');
+          if(errEl){ errEl.textContent = getAuthErrorMessage(error.code); errEl.style.display = 'block'; }
+        }
+      });
+
       // Connection state monitoring (.info/connected)
       const connectedRef = db.ref(".info/connected");
       connectedRef.on("value", (snap) => {
@@ -574,22 +587,78 @@ function setupLiveSessionSync(uid){
 }
 
 function updateAuthStatusUI(){
+  const authBtn = document.getElementById('authBtn');
   const dot = document.getElementById('authStatusDot');
+  const topIcon = document.getElementById('topAuthIcon');
+  const topAvatar = document.getElementById('topAuthAvatar');
+  const topName = document.getElementById('topAuthName');
   const loggedInView = document.getElementById('loggedInView');
   const loggedOutView = document.getElementById('loggedOutView');
   const userEmailDisplay = document.getElementById('userEmailDisplay');
+  const userNameDisplay = document.getElementById('userNameDisplay');
+  const userAvatarImg = document.getElementById('userAvatarImg');
   const userSyncStatus = document.getElementById('userSyncStatus');
 
   if(currentUser){
+    const displayLabel = currentUser.displayName || (currentUser.email ? currentUser.email.split('@')[0] : 'Hesap');
+    const shortName = displayLabel.split(' ')[0];
+
+    if(authBtn){
+      authBtn.classList.add('is-google-user');
+      authBtn.title = displayLabel + ' (' + (currentUser.email || '') + ')';
+    }
     if(dot){
       dot.className = 'auth-status-dot ' + (isOnline ? 'online' : 'offline');
-      dot.title = isOnline ? 'Çevrimiçi (' + currentUser.email + ')' : 'Çevrimdışı (Hesaplı)';
+      dot.title = isOnline ? 'Çevrimiçi (' + displayLabel + ')' : 'Çevrimdışı (Hesaplı)';
     }
+    if(topAvatar && topIcon){
+      if(currentUser.photoURL){
+        topAvatar.onerror = () => {
+          topAvatar.style.display = 'none';
+          topIcon.style.display = 'block';
+        };
+        topAvatar.src = currentUser.photoURL;
+        topAvatar.style.display = 'block';
+        topIcon.style.display = 'none';
+      } else {
+        topAvatar.style.display = 'none';
+        topIcon.style.display = 'block';
+      }
+    }
+    if(topName){
+      topName.textContent = shortName;
+      topName.style.display = 'inline';
+    }
+
     if(loggedInView) loggedInView.style.display = 'flex';
     if(loggedOutView) loggedOutView.style.display = 'none';
-    if(userEmailDisplay) userEmailDisplay.textContent = currentUser.email;
+    if(userEmailDisplay) userEmailDisplay.textContent = currentUser.email || '-';
+    if(userNameDisplay){
+      if(currentUser.displayName){
+        userNameDisplay.textContent = currentUser.displayName;
+        userNameDisplay.style.display = 'block';
+      } else {
+        userNameDisplay.style.display = 'none';
+      }
+    }
+    if(userAvatarImg){
+      if(currentUser.photoURL){
+        userAvatarImg.onerror = () => { userAvatarImg.style.display = 'none'; };
+        userAvatarImg.src = currentUser.photoURL;
+        userAvatarImg.style.display = 'block';
+      } else {
+        userAvatarImg.style.display = 'none';
+      }
+    }
     if(userSyncStatus) userSyncStatus.textContent = isOnline ? '☁️ Bulut Senkronizasyonu Aktif' : '⚠️ Çevrimdışı Mod (Yerel Önbellek)';
   } else {
+    if(authBtn){
+      authBtn.classList.remove('is-google-user');
+      authBtn.title = 'Google ile Giriş Yap';
+    }
+    if(topAvatar) topAvatar.style.display = 'none';
+    if(topIcon) topIcon.style.display = 'block';
+    if(topName) topName.style.display = 'none';
     if(dot){
       dot.className = 'auth-status-dot ' + (isOnline ? 'guest' : 'offline');
       dot.title = isOnline ? 'Misafir Modu' : 'Çevrimdışı Mod';
@@ -617,9 +686,67 @@ function getAuthErrorMessage(errorCode){
       return "Çok fazla başarısız deneme yapıldı. Lütfen birkaç dakika sonra tekrar deneyin.";
     case 'auth/network-request-failed':
       return "İnternet bağlantınızı kontrol edin.";
+    case 'auth/popup-closed-by-user':
+      return "Google giriş penceresi kapatıldı. Tekrar deneyebilirsiniz.";
+    case 'auth/popup-blocked':
+      return "Tarayıcı açılır pencereyi engelledi; yönlendirme ile giriş deneniyor...";
+    case 'auth/unauthorized-domain':
+      return "Bu alan adı Firebase Yetkili Alan Adları listesinde değil.";
+    case 'auth/operation-not-allowed':
+      return "Google ile giriş Firebase konsolunda henüz etkinleştirilmemiş.";
+    case 'auth/account-exists-with-different-credential':
+      return "Bu e-posta başka bir giriş yöntemiyle kayıtlı. E-posta/şifre ile giriş yapmayı deneyin.";
     default:
       return "Bir şeyler ters gitti, lütfen tekrar deneyin.";
   }
+}
+
+function handleGoogleSignIn(){
+  const errEl = document.getElementById('authErrorMsg');
+  const succEl = document.getElementById('authSuccessMsg');
+  const btn = document.getElementById('googleSignInBtn');
+
+  if(errEl) errEl.style.display = 'none';
+  if(succEl) succEl.style.display = 'none';
+
+  if(!auth){
+    if(errEl){ errEl.textContent = 'Firebase Kimlik Doğrulama başlatılamadı.'; errEl.style.display = 'block'; }
+    return;
+  }
+
+  const provider = new firebase.auth.GoogleAuthProvider();
+  provider.setCustomParameters({ prompt: 'select_account' });
+
+  if(btn){
+    btn.disabled = true;
+    btn.classList.add('loading');
+  }
+
+  auth.signInWithPopup(provider)
+    .then(() => {
+      if(succEl){ succEl.textContent = 'Google hesabı ile giriş başarılı!'; succEl.style.display = 'block'; }
+      if(typeof showToast === 'function') showToast('Google ile giriş yapıldı!');
+      setTimeout(() => {
+        const authBackdrop = document.getElementById('authModalBackdrop');
+        if(authBackdrop) authBackdrop.classList.remove('open');
+      }, 700);
+    })
+    .catch((error) => {
+      console.error('GOOGLE AUTH ERROR:', error.code, error.message);
+      if(error.code === 'auth/popup-blocked'){
+        auth.signInWithRedirect(provider).catch((re) => {
+          if(errEl){ errEl.textContent = getAuthErrorMessage(re.code); errEl.style.display = 'block'; }
+        });
+        return;
+      }
+      if(errEl){ errEl.textContent = getAuthErrorMessage(error.code); errEl.style.display = 'block'; }
+    })
+    .finally(() => {
+      if(btn){
+        btn.disabled = false;
+        btn.classList.remove('loading');
+      }
+    });
 }
 
 function handleAuthSubmit(e){

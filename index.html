@@ -15,8 +15,8 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="journey.css">
+<link rel="stylesheet" href="style.css?v=20261226h">
+<link rel="stylesheet" href="journey.css?v=20261226h">
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -45,8 +45,10 @@
       <button class="icon-btn" id="analyticsBtn" title="Aylık Analiz" aria-label="Aylık Analiz panelini aç">
         <svg viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6" stroke-linecap="round" stroke-linejoin="round"></path></svg>
       </button>
-      <button class="icon-btn" id="authBtn" title="Hesap" aria-label="Hesap panelini aç" style="position:relative;">
-        <svg viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+      <button class="icon-btn auth-profile-btn" id="authBtn" title="Google ile Giriş Yap" aria-label="Hesap panelini aç" style="position:relative;">
+        <svg id="topAuthIcon" viewBox="0 0 24 24"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>
+        <img id="topAuthAvatar" class="top-auth-avatar" alt="" referrerpolicy="no-referrer" style="display:none;">
+        <span id="topAuthName" class="top-auth-name" style="display:none;"></span>
         <span class="auth-status-dot" id="authStatusDot" title="Misafir Modu"></span>
       </button>
       <button class="icon-btn" id="deepFocusBtn" title="Derin Odak" aria-label="Derin Odak modunu aç">
@@ -633,50 +635,55 @@
   </div>
 </aside>
 
-<!-- ACCOUNT / AUTH MODAL -->
+<!-- ACCOUNT / AUTH MODAL (GOOGLE ONLY) -->
 <div class="pomo-modal-backdrop" id="authModalBackdrop">
-  <div class="pomo-modal" id="authModal" style="max-width:420px;">
+  <div class="pomo-modal" id="authModal" style="max-width:400px;">
     <div class="pomo-modal-header">
-      <span id="authModalTitle">HESAP İŞLEMLERİ</span>
+      <span id="authModalTitle">GOOGLE HESABI</span>
       <button class="pomo-modal-close" id="authModalClose">&times;</button>
     </div>
 
     <!-- Logged in view -->
     <div id="loggedInView" style="display:none; flex-direction:column; gap:16px;">
-      <div style="background:rgba(255,255,255,0.03); border:1px solid var(--hairline); border-radius:var(--radius-m); padding:16px; text-align:center;">
-        <div style="font-size:0.7rem; color:var(--text-dimmer); font-family:'JetBrains Mono',monospace; margin-bottom:4px;">GİRİŞ YAPILAN HESAP</div>
-        <div id="userEmailDisplay" style="font-size:0.95rem; font-weight:700; color:var(--c1); font-family:'JetBrains Mono',monospace; word-break:break-all;">-</div>
-        <div id="userSyncStatus" style="font-size:0.68rem; color:var(--text-dim); margin-top:6px;">☁️ Bulut Senkronizasyonu Aktif</div>
+      <div class="auth-profile-card">
+        <img id="userAvatarImg" alt="Google Profili" referrerpolicy="no-referrer" style="display:none; width:64px; height:64px; border-radius:50%; margin:0 auto 10px; border:2px solid var(--c1); box-shadow:0 0 18px rgba(var(--c1-rgb),0.35); object-fit:cover;">
+        <div class="auth-google-pill">
+          <svg viewBox="0 0 24 24" width="13" height="13" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+            <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+          </svg>
+          <span>Google ile Bağlı</span>
+        </div>
+        <div id="userNameDisplay" style="display:none; font-size:1.02rem; font-weight:700; color:var(--text-0); margin-top:6px;"></div>
+        <div id="userEmailDisplay" style="font-size:0.82rem; font-weight:500; color:var(--c1); font-family:'JetBrains Mono',monospace; word-break:break-all; margin-top:2px;">-</div>
+        <div id="userSyncStatus" style="font-size:0.72rem; color:var(--text-dim); margin-top:10px;">☁️ Bulut Senkronizasyonu Aktif</div>
       </div>
-      <button class="pbtn pbtn-primary" id="logoutBtn" style="background:rgba(255,80,80,0.2); border:1px solid rgba(255,80,80,0.6); color:#ff6b6b; width:100%;">GÜVENLİ ÇIKIŞ YAP</button>
+      <button class="pbtn pbtn-primary" id="logoutBtn" style="background:rgba(255,80,80,0.16); border:1px solid rgba(255,80,80,0.55); color:#ff7b7b; width:100%;">GÜVENLİ ÇIKIŞ YAP</button>
     </div>
 
-    <!-- Logged out / guest view -->
-    <div id="loggedOutView" style="display:flex; flex-direction:column; gap:16px;">
-      <div class="pomo-type-selector">
-        <button class="pomo-type-btn active" id="authTabLogin">GİRİŞ YAP</button>
-        <button class="pomo-type-btn" id="authTabRegister">KAYIT OL</button>
-      </div>
+    <!-- Logged out / guest view (Google-only) -->
+    <div id="loggedOutView" style="display:flex; flex-direction:column; gap:14px;">
+      <p style="font-size:0.82rem; color:var(--text-dim); line-height:1.55; text-align:center; margin:2px 0 4px;">
+        Çalışma sürelerini, geçmişini ve ayarlarını tüm cihazlarda anlık senkronize etmek için Google hesabınla bağlan.
+      </p>
 
-      <form id="authForm" style="display:flex; flex-direction:column; gap:12px;">
-        <div style="display:flex; flex-direction:column; gap:4px;">
-          <label for="authEmailInput" style="font-size:0.75rem; color:var(--text-dim);">E-posta Adresi:</label>
-          <input type="email" id="authEmailInput" required placeholder="ornek@email.com" style="background:rgba(10,13,26,0.8); border:1px solid var(--hairline-strong); border-radius:var(--radius-s); color:var(--text-0); padding:10px 12px; font-size:0.85rem; outline:none;">
-        </div>
-        <div style="display:flex; flex-direction:column; gap:4px;">
-          <label for="authPasswordInput" style="font-size:0.75rem; color:var(--text-dim);">Şifre:</label>
-          <input type="password" id="authPasswordInput" required placeholder="••••••••" minlength="6" style="background:rgba(10,13,26,0.8); border:1px solid var(--hairline-strong); border-radius:var(--radius-s); color:var(--text-0); padding:10px 12px; font-size:0.85rem; outline:none;">
-        </div>
+      <div id="authErrorMsg" style="display:none; font-size:0.75rem; color:#ff6b6b; background:rgba(255,80,80,0.1); border:1px solid rgba(255,80,80,0.3); border-radius:var(--radius-s); padding:8px 12px;"></div>
+      <div id="authSuccessMsg" style="display:none; font-size:0.75rem; color:#39ff9e; background:rgba(57,255,158,0.1); border:1px solid rgba(57,255,158,0.3); border-radius:var(--radius-s); padding:8px 12px;"></div>
 
-        <div id="authErrorMsg" style="display:none; font-size:0.75rem; color:#ff6b6b; background:rgba(255,80,80,0.1); border:1px solid rgba(255,80,80,0.3); border-radius:var(--radius-s); padding:8px 12px;"></div>
-        <div id="authSuccessMsg" style="display:none; font-size:0.75rem; color:#39ff9e; background:rgba(57,255,158,0.1); border:1px solid rgba(57,255,158,0.3); border-radius:var(--radius-s); padding:8px 12px;"></div>
+      <button type="button" class="google-auth-btn" id="googleSignInBtn">
+        <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"/>
+          <path fill="#FBBC05" d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"/>
+          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+        </svg>
+        <span>Google ile Giriş Yap</span>
+      </button>
 
-        <button type="submit" class="pbtn pbtn-primary" id="authSubmitBtn" style="width:100%; margin-top:4px;">GİRİŞ YAP</button>
-      </form>
-
-      <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.72rem;">
-        <button id="forgotPasswordBtn" style="color:var(--text-dim); text-decoration:underline; cursor:pointer;">Şifremi Unuttum</button>
-        <span style="color:var(--text-dimmer);">Misafir modu aktif (sadece yerel)</span>
+      <div style="text-align:center; font-size:0.7rem; color:var(--text-dimmer);">
+        Misafir modunda veriler yalnızca bu tarayıcıda saklanır.
       </div>
     </div>
   </div>
@@ -1150,13 +1157,13 @@
   </aside>
 </section>
 
-<script src="ui-helpers.js"></script>
-<script src="firebase-sync.js"></script>
-<script src="clock-view.js"></script>
-<script src="timer-visuals.js"></script>
-<script src="pomodoro-timer.js"></script>
-<script src="deep-focus.js"></script>
-<script src="journey-2d-engine.js"></script>
-<script src="journey-mode.js"></script>
+<script src="ui-helpers.js?v=20261226h"></script>
+<script src="firebase-sync.js?v=20261226h"></script>
+<script src="clock-view.js?v=20261226h"></script>
+<script src="timer-visuals.js?v=20261226h"></script>
+<script src="pomodoro-timer.js?v=20261226h"></script>
+<script src="deep-focus.js?v=20261226h"></script>
+<script src="journey-2d-engine.js?v=20261226h"></script>
+<script src="journey-mode.js?v=20261226h"></script>
 </body>
 </html>
