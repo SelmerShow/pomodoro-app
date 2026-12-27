@@ -81,11 +81,30 @@ function updateDateCluster(){
 
   localeIdx = (localeIdx + 1) % LOCALE_CYCLE.length;
 
+  updateExamCountdownText(now);
+}
+
+function updateExamCountdownText(nowOverride){
+  const now = nowOverride || getSyncedNow();
   const yks2027Target = new Date('2027-06-19T00:00:00');
-  const diffMs = yks2027Target - now;
-  const daysLeft = Math.max(0, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
-  if(dom.dateCycleText){
-    dom.dateCycleText.textContent = 'YKS 2027 · ' + daysLeft + ' GÜN KALDI';
+  const yksDays = Math.max(0, Math.ceil((yks2027Target - now) / (1000 * 60 * 60 * 24)));
+
+  if(!dom.dateCycleText) return;
+
+  if(state.showTusCountdown){
+    const isTus2 = (state.tusTerm === 'tus2');
+    const tusTarget = new Date(isTus2 ? '2027-08-22T00:00:00' : '2027-03-27T00:00:00');
+    const tusDays = Math.max(0, Math.ceil((tusTarget - now) / (1000 * 60 * 60 * 24)));
+    const tusLabel = isTus2 ? 'TUS 2027 (2. DÖNEM)' : 'TUS 2027 (1. DÖNEM)';
+    const tusShort = isTus2 ? 'TUS 2' : 'TUS 1';
+
+    if(state.tusDisplayMode === 'both'){
+      dom.dateCycleText.textContent = `YKS 2027 · ${yksDays} GÜN  •  ${tusShort} · ${tusDays} GÜN`;
+    } else {
+      dom.dateCycleText.textContent = `${tusLabel} · ${tusDays} GÜN KALDI`;
+    }
+  } else {
+    dom.dateCycleText.textContent = 'YKS 2027 · ' + yksDays + ' GÜN KALDI';
   }
 }
 

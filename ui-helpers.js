@@ -5,7 +5,7 @@ const ASSETS = {
 
 const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const PROFILE_META = { neon2:{ name:'NEON PULSE', theme:'selmerNeon' }, y2026:{ name:'SOLAR FLARE', theme:'selmerNeon' } };
-const state = { profile:'y2026', theme:'selmerNeon', mode3D:false, mode:'clock', deepFocus:false, showHeartPulse:false, clockOnlyMode:true, clockStyle:'wall', neonGlow:true, uiScale:1.0, dfShowIcon:true, dfOnlyTime:false, dfDigitalOnly:false, dfClockType:'24h', dfFont:"'Orbitron', sans-serif", dfPomoViewMode:'both', dfPomoShowIcon:true, dfPomoShowLabel:true, dfPomoShowRing:true, progressStyle:'ring', progressDirection:'fill', enableCelebration:true, celebrationStyle:'all', dfScale:1.0, dfAtmosphere:'void', customHex:'#d946ef', customHex1:'#d946ef', customHex2:'#00f0ff', useSmartDayBoundary:true, dayBoundaryTime:'06:00' };
+const state = { profile:'y2026', theme:'selmerNeon', mode3D:false, mode:'clock', deepFocus:false, showHeartPulse:false, clockOnlyMode:true, clockStyle:'wall', neonGlow:true, uiScale:1.0, dfShowIcon:true, dfOnlyTime:false, dfDigitalOnly:false, dfClockType:'24h', dfFont:"'Orbitron', sans-serif", dfPomoViewMode:'both', dfPomoShowIcon:true, dfPomoShowLabel:true, dfPomoShowRing:true, progressStyle:'ring', progressDirection:'fill', enableCelebration:true, celebrationStyle:'all', dfScale:1.0, dfAtmosphere:'void', customHex:'#d946ef', customHex1:'#d946ef', customHex2:'#00f0ff', useSmartDayBoundary:true, dayBoundaryTime:'06:00', showTusCountdown:false, tusTerm:'tus1', tusDisplayMode:'only' };
 const pomodoro = { timerMode:'countdown', breakEnabled:true, focusMin:90, shortMin:5, longMin:15, sessionsBeforeLong:4, sessionType:'focus', sessionsCompleted:0, running:false, isOvertime:false, overtimeSec:0, startTime:0, elapsedTimeMs:0, endTime:0, remainingMs:90*60*1000, intervalId:null, lastTickTs:0 };
 const SEC_R=78, SEC_C=2*Math.PI*SEC_R;
 const PRING_R=76, PRING_C=2*Math.PI*PRING_R;
@@ -36,7 +36,7 @@ function cacheDom(){
    'weeklyBars','toastContainer','heartPulseToggle','clockOnlyToggle','neonGlowToggle','uiScaleSlider','uiScaleValue','dfCustomizeBtn','dfCustomPanel','dfCustomClose','dfClockTypeSelect','dfFontSelect','dfPomoFontSelect','dfShowIconToggle','dfOnlyTimeToggle','dfDigitalOnlyToggle','dfClockSettings','dfPomoSettings','dfPomoViewModeSelect','dfPomoShowRingToggle','dfPomoShowIconToggle','dfPomoShowLabelToggle','dfAlarmSelect','dfAlarmTestBtn','dfVolumeSlider','dfAlarmVolumeSlider','dfTotalWorkSub','pomodoroWorkspace','pomoTotalWorkTime','pomoBigProgress','pomoSessionBadge','pomoBigTimeLabel','pomoStatusSub','pomoFocusInput','pomoFocusMinus','pomoFocusPlus','pomoMainStartPause','pomoMainReset','pomoAlarmSelect','pomoAlarmTestBtn','pomoTimelineTrack','pomoCompletedCount','pomoBigRingWrap','mainProgressStyleSelect','dfPomoProgressStyleSelect','pomoProgressDirectionSelect','dfPomoProgressDirectionSelect',
    'pomoLinearBarWrap','pomoLinearBarFill','pomoVisualsCanvas','pomoOpenConfigBtn','pomoConfigModalBackdrop','pomoConfigModal','pomoModalClose','pomoFinishBtn','dfFinishBtn','celebrationCanvas','dfCelebrationToggle','dfCelebrationStyleSelect','mainCelebrationToggle','mainCelebrationStyleSelect','dfScaleSlider','dfAtmosphereSelect','dfScaleWrapper','resetTodayTimelineBtn','saveDayOpenBtn','saveDayModalBackdrop','saveDayModalClose','saveDayDateOptions','saveDayCancelBtn','saveDayConfirmBtn',
    'authBtn','authStatusDot','authModalBackdrop','authModal','authModalClose','authModalTitle','loggedInView','loggedOutView','userEmailDisplay','userSyncStatus','logoutBtn','authTabLogin','authTabRegister','authForm','authEmailInput','authPasswordInput','authErrorMsg','authSuccessMsg','authSubmitBtn','forgotPasswordBtn','googleSignInBtn',
-   'analyticsBtn','analyticsModalBackdrop','analyticsModal','analyticsModalClose','prevMonthBtn','nextMonthBtn','monthlyAnalyticsMonthName','monthlyAnalyticsGrid','analyticsDayDetailCard','detailPanelDate','closeDetailPanelBtn','detailPanelTotalTime','detailPanelSessionCount','detailPanelSessionsList','smartDayBoundaryToggle','dayBoundaryTimeSelect',
+   'analyticsBtn','analyticsModalBackdrop','analyticsModal','analyticsModalClose','prevMonthBtn','nextMonthBtn','monthlyAnalyticsMonthName','monthlyAnalyticsGrid','analyticsDayDetailCard','detailPanelDate','closeDetailPanelBtn','detailPanelTotalTime','detailPanelSessionCount','detailPanelSessionsList','smartDayBoundaryToggle','dayBoundaryTimeSelect','tusCountdownToggle','tusOptionsWrap','tusTermSelect','tusDisplayModeSelect',
    'saveDayOptToday','saveDayOptYesterday','saveDayDateStrToday','saveDayDateStrYesterday','saveDayStatusToday','saveDayStatusYesterday','saveDaySummaryText',
    'deleteHistoryModalBackdrop','deleteHistoryModalClose','deleteHistoryCancelBtn','deleteHistoryConfirmBtn','deleteHistoryModalMsg',
    'dfTabNav','soundModalBtn','soundModalBackdrop','soundModalClose'
@@ -1103,7 +1103,10 @@ function saveSettingsToStorage(){
       activeMode: state.mode || 'clock',
       sessionType: pomodoro.sessionType || 'focus',
       useSmartDayBoundary: state.useSmartDayBoundary,
-      dayBoundaryTime: state.dayBoundaryTime
+      dayBoundaryTime: state.dayBoundaryTime,
+      showTusCountdown: state.showTusCountdown,
+      tusTerm: state.tusTerm,
+      tusDisplayMode: state.tusDisplayMode
     };
     localStorage.setItem('selmer_app_settings', JSON.stringify(settings));
     if(typeof pushSettingsToCloud === 'function') pushSettingsToCloud(settings);
@@ -1202,6 +1205,22 @@ function loadSettingsFromStorage(){
       state.dayBoundaryTime = s.dayBoundaryTime;
       if(dom.dayBoundaryTimeSelect) dom.dayBoundaryTimeSelect.value = s.dayBoundaryTime;
     }
+    if(s.showTusCountdown !== undefined) {
+      state.showTusCountdown = !!s.showTusCountdown;
+      if(dom.tusCountdownToggle) dom.tusCountdownToggle.checked = state.showTusCountdown;
+    }
+    if(s.tusTerm) {
+      state.tusTerm = s.tusTerm;
+      if(dom.tusTermSelect) dom.tusTermSelect.value = state.tusTerm;
+    }
+    if(s.tusDisplayMode) {
+      state.tusDisplayMode = s.tusDisplayMode;
+      if(dom.tusDisplayModeSelect) dom.tusDisplayModeSelect.value = state.tusDisplayMode;
+    }
+    if(dom.tusOptionsWrap) {
+      dom.tusOptionsWrap.style.display = state.showTusCountdown ? 'flex' : 'none';
+    }
+    if(typeof updateExamCountdownText === 'function') updateExamCountdownText();
     if(!pomodoro.running){
       pomodoro.remainingMs = pomodoroTotalMs();
     }
@@ -2156,6 +2175,30 @@ function wireEvents(){
       state.dayBoundaryTime = dom.dayBoundaryTimeSelect.value;
       saveSettingsToStorage();
       renderDataPanel();
+    });
+  }
+
+  const syncTusControls = ()=>{
+    if(dom.tusOptionsWrap) dom.tusOptionsWrap.style.display = state.showTusCountdown ? 'flex' : 'none';
+    if(typeof updateExamCountdownText === 'function') updateExamCountdownText();
+    saveSettingsToStorage();
+  };
+  if(dom.tusCountdownToggle){
+    dom.tusCountdownToggle.addEventListener('change', ()=>{
+      state.showTusCountdown = dom.tusCountdownToggle.checked;
+      syncTusControls();
+    });
+  }
+  if(dom.tusTermSelect){
+    dom.tusTermSelect.addEventListener('change', ()=>{
+      state.tusTerm = dom.tusTermSelect.value;
+      syncTusControls();
+    });
+  }
+  if(dom.tusDisplayModeSelect){
+    dom.tusDisplayModeSelect.addEventListener('change', ()=>{
+      state.tusDisplayMode = dom.tusDisplayModeSelect.value;
+      syncTusControls();
     });
   }
 

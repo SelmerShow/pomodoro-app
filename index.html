@@ -15,8 +15,8 @@
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-database-compat.js"></script>
-<link rel="stylesheet" href="style.css?v=20261226p">
-<link rel="stylesheet" href="journey.css?v=20261226p">
+<link rel="stylesheet" href="style.css?v=20261227a">
+<link rel="stylesheet" href="journey.css?v=20261227a">
 <link rel="manifest" href="manifest.json">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -605,6 +605,38 @@
         </div>
       </div>
 
+      <!-- SINAV GERİ SAYIMI AYARLARI -->
+      <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--hairline);">
+        <div class="settings-section-title" style="margin-bottom:12px;">Sınav Geri Sayımı</div>
+        <div class="toggle-row" style="margin-bottom:12px; display:flex; align-items:center; justify-content:space-between;">
+          <div class="toggle-label" style="display:flex; flex-direction:column;">
+            <span style="font-size:0.8rem; font-weight:600;">TUS 2027 Geri Sayımı</span>
+            <small style="font-size:0.65rem; color:var(--text-dimmer);">Varsayılan YKS 2027 yerine veya yanında TUS göster</small>
+          </div>
+          <label class="switch">
+            <input type="checkbox" id="tusCountdownToggle">
+            <span class="switch-track"></span>
+            <span class="switch-thumb"></span>
+          </label>
+        </div>
+        <div id="tusOptionsWrap" style="display:none; flex-direction:column; gap:10px; margin-bottom:4px;">
+          <div class="toggle-row" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span style="font-size:0.78rem; font-weight:600;">TUS Dönemi</span>
+            <select id="tusTermSelect" style="background:rgba(10,13,26,0.8); color:var(--text-0); border:1px solid var(--hairline-strong); border-radius:var(--radius-s); padding:4px 8px; font-size:0.72rem; outline:none; font-family:'JetBrains Mono',monospace;">
+              <option value="tus1" selected>1. Dönem (27 Mart 2027)</option>
+              <option value="tus2">2. Dönem (22 Ağustos 2027)</option>
+            </select>
+          </div>
+          <div class="toggle-row" style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+            <span style="font-size:0.78rem; font-weight:600;">Görünüm</span>
+            <select id="tusDisplayModeSelect" style="background:rgba(10,13,26,0.8); color:var(--text-0); border:1px solid var(--hairline-strong); border-radius:var(--radius-s); padding:4px 8px; font-size:0.72rem; outline:none; font-family:'JetBrains Mono',monospace;">
+              <option value="only" selected>Sadece TUS Göster</option>
+              <option value="both">YKS + TUS Birlikte</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
       <!-- GÜN SIFIRLAMA AYARLARI -->
       <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--hairline);">
         <div class="settings-section-title" style="margin-bottom:12px;">Gün Sıfırlama Ayarları</div>
@@ -1157,13 +1189,13 @@
   </aside>
 </section>
 
-<script src="ui-helpers.js?v=20261226p"></script>
-<script src="firebase-sync.js?v=20261226p"></script>
-<script src="clock-view.js?v=20261226p"></script>
-<script src="timer-visuals.js?v=20261226p"></script>
-<script src="pomodoro-timer.js?v=20261226p"></script>
-<script src="deep-focus.js?v=20261226p"></script>
-<script src="journey-2d-engine.js?v=20261226p"></script>
-<script src="journey-mode.js?v=20261226p"></script>
+<script src="ui-helpers.js?v=20261227a"></script>
+<script src="firebase-sync.js?v=20261227a"></script>
+<script src="clock-view.js?v=20261227a"></script>
+<script src="timer-visuals.js?v=20261227a"></script>
+<script src="pomodoro-timer.js?v=20261227a"></script>
+<script src="deep-focus.js?v=20261227a"></script>
+<script src="journey-2d-engine.js?v=20261227a"></script>
+<script src="journey-mode.js?v=20261227a"></script>
 </body>
 </html>

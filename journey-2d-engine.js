@@ -129,7 +129,7 @@
       metricKey: 'RAKIM',
       metricUnit: 'M',
       maxMetric: 2960,
-      mapSrc: 'assets/journey/alpine_map.webp',
+      mapSrc: 'assets/journey/alpine_map.webp?v=3',
       sunOrigin: [0.84, 0.14],
       particleKind: 'alpine',
       markerKind: 'orb',
@@ -180,24 +180,39 @@
       extraStopNames: ['ÇAM GEÇİDİ', 'ŞELALE YAYLASI', 'BUZUL KAMP', 'KAYALIK EŞİK', 'KARLI DÜZLÜK', 'YÜKSEK SIRT'],
       vistas: [
         {
-          src: 'assets/journey/alpine_vista1.webp',
-          title: 'Göl Kıyısı · Altın Saat',
-          subtitle: 'Turkuaz Alp Gölünde Dinlenme',
-          motion: { sx0: 1.03, sx1: 1.12, px0: -0.015, px1: 0.022, py0: 0.008, py1: -0.014 },
+          src: 'assets/journey/alp_s1_a1.webp',
+          shots: [
+            'assets/journey/alp_s1_a1.webp',
+            'assets/journey/alpine_vista2.webp',
+            'assets/journey/alp_s1_a3.webp'
+          ],
+          title: 'Aşağı Göl · Şelale Vadisi',
+          subtitle: 'Üç Açıdan Turkuaz Göl, Çift Şelale ve Üst Göl',
+          motion: { sx0: 1.03, sx1: 1.10, px0: -0.015, px1: 0.018, py0: 0.008, py1: -0.010 },
           effect: 'alpineLake'
         },
         {
-          src: 'assets/journey/alpine_vista2.webp',
-          title: 'Şelale Vadisi · Güneş Hüzmeleri',
-          subtitle: 'Çam Ormanında Serin Su Sesi',
-          motion: { sx0: 1.10, sx1: 1.02, px0: 0.022, px1: -0.018, py0: -0.012, py1: 0.014 },
+          src: 'assets/journey/alp_s2_a1.webp',
+          shots: [
+            'assets/journey/alp_s2_a1.webp',
+            'assets/journey/alp_s2_a2.webp',
+            'assets/journey/alpine_vista1.webp'
+          ],
+          title: 'Batı Sırtı · Alp Panoraması',
+          subtitle: 'Kayalık Sırttan Zirve, Çift Şelale ve Göl Bakışı',
+          motion: { sx0: 1.09, sx1: 1.02, px0: 0.016, px1: -0.018, py0: -0.008, py1: 0.010 },
           effect: 'alpineWaterfall'
         },
         {
-          src: 'assets/journey/alpine_vista3.webp',
+          src: 'assets/journey/alp_s3_a1.webp',
+          shots: [
+            'assets/journey/alp_s3_a1.webp',
+            'assets/journey/alpine_vista3.webp',
+            'assets/journey/alp_s3_a3.webp'
+          ],
           title: 'Zirve Sırtı · Bulut Denizi',
-          subtitle: 'Bulutların Üstünde Gün Batımı',
-          motion: { sx0: 1.02, sx1: 1.11, px0: -0.024, px1: 0.020, py0: 0.012, py1: -0.008 },
+          subtitle: '2960 m Karlı Zirveden Altın Saat ve Bulutlar',
+          motion: { sx0: 1.03, sx1: 1.10, px0: -0.014, px1: 0.016, py0: 0.010, py1: -0.010 },
           effect: 'alpineSummit'
         }
       ]
