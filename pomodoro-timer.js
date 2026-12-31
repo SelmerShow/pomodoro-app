@@ -1,5 +1,6 @@
 let pomodoroTimeline = [];
 let focusIndex = 1;
+const LOCAL_LIVE_SESSION_KEY = 'selmer_live_session_local_v1';
 
 // Screen Wake Lock API for Mobile Devices
 let wakeLockSentinel = null;
@@ -17,6 +18,8 @@ async function requestScreenWakeLock(){
 
 function releaseScreenWakeLock(){
   try {
+    const journeyRunning = (window.JourneyMode && typeof window.JourneyMode.isRunning === 'function' && window.JourneyMode.isRunning());
+    if(pomodoro.running || journeyRunning) return;
     if(wakeLockSentinel){
       wakeLockSentinel.release();
       wakeLockSentinel = null;
@@ -25,10 +28,99 @@ function releaseScreenWakeLock(){
 }
 
 document.addEventListener('visibilitychange', () => {
-  if(document.visibilityState === 'visible' && pomodoro.running){
+  const journeyRunning = (window.JourneyMode && typeof window.JourneyMode.isRunning === 'function' && window.JourneyMode.isRunning());
+  if(document.visibilityState === 'visible' && (pomodoro.running || journeyRunning)){
     requestScreenWakeLock();
   }
+  if(document.visibilityState === 'hidden'){
+    saveLocalLiveSession();
+  }
 });
+
+window.addEventListener('pagehide', () => {
+  saveLocalLiveSession();
+});
+
+function getTodayIsoKeySafe(){
+  try {
+    if(typeof getTodayStorageKey === 'function'){
+      return getTodayStorageKey().replace('selmer_focus_', '');
+    }
+  } catch(e){}
+  const d = new Date();
+  return d.getFullYear() + '_' + String(d.getMonth()+1).padStart(2,'0') + '_' + String(d.getDate()).padStart(2,'0');
+}
+
+function saveLocalLiveSession(){
+  try {
+    const offset = (typeof serverTimeOffsetMs === 'number') ? serverTimeOffsetMs : 0;
+    const payload = {
+      dayIsoKey: getTodayIsoKeySafe(),
+      sessionType: pomodoro.sessionType || 'focus',
+      running: !!pomodoro.running,
+      focusMin: pomodoro.focusMin || 25,
+      shortMin: pomodoro.shortMin || 5,
+      sessionStartTs: pomodoro.sessionStartTs ? (pomodoro.sessionStartTs + offset) : 0,
+      sessionAccumulatedMs: pomodoro.sessionAccumulatedMs || 0,
+      totalMs: pomodoroTotalMs(),
+      isOvertime: !!pomodoro.isOvertime,
+      overtimeSec: pomodoro.overtimeSec || 0,
+      focusIndex: focusIndex || 1,
+      lastUpdatedTs: Date.now() + offset
+    };
+    localStorage.setItem(LOCAL_LIVE_SESSION_KEY, JSON.stringify(payload));
+  } catch(e){}
+}
+
+function restoreLocalLiveSession(){
+  try {
+    const raw = localStorage.getItem(LOCAL_LIVE_SESSION_KEY);
+    if(!raw) return false;
+    const saved = JSON.parse(raw);
+    if(!saved || typeof saved !== 'object') return false;
+    const todayIso = getTodayIsoKeySafe();
+    if(saved.dayIsoKey && saved.dayIsoKey !== todayIso && !saved.running) return false;
+
+    const offset = (typeof serverTimeOffsetMs === 'number') ? serverTimeOffsetMs : 0;
+    const nowServerMs = Date.now() + offset;
+
+    pomodoro.sessionType = saved.sessionType || 'focus';
+    if(saved.focusMin) pomodoro.focusMin = saved.focusMin;
+    if(saved.shortMin) pomodoro.shortMin = saved.shortMin;
+    pomodoro.sessionAccumulatedMs = saved.sessionAccumulatedMs || 0;
+
+    const totalMs = saved.totalMs || pomodoroTotalMs();
+    let computedElapsed = pomodoro.sessionAccumulatedMs;
+    if(saved.running && saved.sessionStartTs > 0){
+      const elapsedSinceStart = Math.max(0, nowServerMs - saved.sessionStartTs);
+      computedElapsed += elapsedSinceStart;
+      pomodoro.sessionStartTs = Date.now() - elapsedSinceStart;
+    } else {
+      pomodoro.sessionStartTs = 0;
+    }
+
+    if(computedElapsed >= totalMs && (saved.running || saved.isOvertime)){
+      pomodoro.remainingMs = 0;
+      pomodoro.isOvertime = true;
+      pomodoro.overtimeSec = Math.floor((computedElapsed - totalMs) / 1000);
+    } else {
+      pomodoro.isOvertime = false;
+      pomodoro.overtimeSec = 0;
+      pomodoro.remainingMs = Math.max(0, totalMs - computedElapsed);
+    }
+
+    pomodoro.running = !!saved.running;
+    if(pomodoro.running){
+      if(pomodoro.intervalId) clearInterval(pomodoro.intervalId);
+      pomodoro.intervalId = setInterval(pomodoroTick, 100);
+      requestScreenWakeLock();
+    }
+    pomoNeedsRender = true;
+    return true;
+  } catch(e){
+    return false;
+  }
+}
 
 function getCurrentSessionElapsedMs(){
   if(pomodoro.sessionType !== 'focus') return 0;
@@ -42,11 +134,227 @@ function getCurrentSessionElapsedMs(){
 function getTotalWorkSeconds(){
   const completedSec = pomodoroTimeline
     .filter(t => t.type === 'focus' && t.status === 'completed')
-    .reduce((acc, t) => acc + (typeof t.elapsedSec === 'number' ? t.elapsedSec : 0), 0);
+    .reduce((acc, t) => acc + (typeof t.elapsedSec === 'number' ? t.elapsedSec : ((t.mins || 0) * 60)), 0);
 
-  const activeSec = Math.floor(getCurrentSessionElapsedMs() / 1000);
-  return completedSec + activeSec;
+  const activePomoSec = Math.floor(getCurrentSessionElapsedMs() / 1000);
+  let activeJourneySec = 0;
+  try {
+    if(window.JourneyMode && typeof window.JourneyMode.getActiveFocusElapsedSec === 'function'){
+      activeJourneySec = Math.max(0, Math.floor(window.JourneyMode.getActiveFocusElapsedSec() || 0));
+    }
+  } catch(e){}
+  return completedSec + activePomoSec + activeJourneySec;
 }
+
+// ============================================================
+// JOURNEY MODE <-> POMODORO TIMELINE UNIFIED BRIDGE
+// ============================================================
+function formatTimeHHMM(tsMs){
+  const d = new Date(tsMs);
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+
+function syncJourneyActiveFocusToTimeline(info){
+  try {
+    checkDailyReset();
+    if(!info) return;
+    const nowMs = Date.now();
+    const elapsedSec = Math.max(0, Math.floor(info.elapsedSec || 0));
+    const plannedMin = Math.max(1, Math.round(info.plannedMin || 50));
+    const worldName = info.worldName || 'Yolculuk';
+    const startMs = info.startTimeMs || (nowMs - elapsedSec * 1000);
+    const estEndMs = startMs + plannedMin * 60000;
+    const journeyLegId = info.journeyLegId || null;
+
+    // Already completed? Do not resurrect as active
+    if(journeyLegId && pomodoroTimeline.some(t => t.journeyLegId === journeyLegId && t.status === 'completed')){
+      return;
+    }
+
+    const completedItems = pomodoroTimeline.filter(t => t.type === 'focus' && t.status === 'completed');
+    const nextIdx = completedItems.length + 1;
+    const prevCompleted = completedItems.length > 0 ? completedItems[completedItems.length - 1] : null;
+    let breakMins = 0;
+    if(prevCompleted && prevCompleted.endTimeMs){
+      breakMins = Math.max(0, Math.round((startMs - prevCompleted.endTimeMs) / 60000));
+    }
+
+    let node = pomodoroTimeline.find(t => (journeyLegId && t.journeyLegId === journeyLegId) || (t.source === 'journey' && t.status === 'active'));
+    if(!node){
+      node = pomodoroTimeline.find(t => t.status === 'pending');
+    }
+
+    const labelName = `${nextIdx}. Etüt · ${worldName}`;
+    const timeSpan = `${formatTimeHHMM(startMs)} - ${formatTimeHHMM(estEndMs)}`;
+
+    if(node){
+      node.type = 'focus';
+      node.idx = nextIdx;
+      node.name = labelName;
+      node.mins = plannedMin;
+      node.elapsedSec = elapsedSec;
+      node.startTimeMs = startMs;
+      node.timeSpan = timeSpan;
+      node.status = 'active';
+      node.source = 'journey';
+      node.journeyRunning = !!info.isRunning;
+      node.journeyLegId = journeyLegId;
+      node.breakBeforeMins = breakMins;
+    } else {
+      pomodoroTimeline.push({
+        type: 'focus',
+        idx: nextIdx,
+        name: labelName,
+        mins: plannedMin,
+        elapsedSec: elapsedSec,
+        startTimeMs: startMs,
+        timeSpan: timeSpan,
+        status: 'active',
+        source: 'journey',
+        journeyRunning: !!info.isRunning,
+        journeyLegId: journeyLegId,
+        breakBeforeMins: breakMins
+      });
+    }
+
+    focusIndex = nextIdx;
+    pomoNeedsRender = true;
+    saveTimelineToStorage();
+    renderPomodoroTimeline();
+    renderPomodoro(null, true);
+  } catch(e){
+    console.warn('syncJourneyActiveFocusToTimeline error:', e);
+  }
+}
+
+function recordJourneyCompletedFocus(info){
+  try {
+    checkDailyReset();
+    if(!info) return false;
+    const journeyLegId = info.journeyLegId || null;
+    if(journeyLegId && pomodoroTimeline.some(t => t.journeyLegId === journeyLegId && t.status === 'completed')){
+      return false; // Already recorded (dedup across tabs/devices)
+    }
+
+    const elapsedSec = Math.max(1, Math.round(info.elapsedSec || ((info.minutes || 1) * 60)));
+    const elapsedMins = Math.max(1, Math.round(elapsedSec / 60));
+    const endMs = info.endTimeMs || Date.now();
+    const startMs = info.startTimeMs || (endMs - elapsedSec * 1000);
+    const worldName = info.worldName || 'Yolculuk';
+
+    const completedItems = pomodoroTimeline.filter(t => t.type === 'focus' && t.status === 'completed');
+    const completedIdx = completedItems.length + 1;
+    const prevCompleted = completedItems.length > 0 ? completedItems[completedItems.length - 1] : null;
+    let breakMins = 0;
+    if(prevCompleted && prevCompleted.endTimeMs){
+      breakMins = Math.max(0, Math.round((startMs - prevCompleted.endTimeMs) / 60000));
+    }
+
+    let node = pomodoroTimeline.find(t => (journeyLegId && t.journeyLegId === journeyLegId) || (t.source === 'journey' && t.status === 'active'));
+    if(!node){
+      node = pomodoroTimeline.find(t => t.status === 'pending');
+    }
+
+    const labelName = `${completedIdx}. Etüt · ${worldName}`;
+    const timeSpan = `${formatTimeHHMM(startMs)} - ${formatTimeHHMM(endMs)}`;
+
+    if(node){
+      node.type = 'focus';
+      node.idx = completedIdx;
+      node.name = labelName;
+      node.mins = elapsedMins;
+      node.elapsedSec = elapsedSec;
+      node.startTimeMs = startMs;
+      node.endTimeMs = endMs;
+      node.timeSpan = timeSpan;
+      node.status = 'completed';
+      node.source = 'journey';
+      node.journeyRunning = false;
+      node.journeyLegId = journeyLegId;
+      node.breakBeforeMins = breakMins;
+    } else {
+      pomodoroTimeline.push({
+        type: 'focus',
+        idx: completedIdx,
+        name: labelName,
+        mins: elapsedMins,
+        elapsedSec: elapsedSec,
+        startTimeMs: startMs,
+        endTimeMs: endMs,
+        timeSpan: timeSpan,
+        status: 'completed',
+        source: 'journey',
+        journeyRunning: false,
+        journeyLegId: journeyLegId,
+        breakBeforeMins: breakMins
+      });
+    }
+
+    if(typeof recordWorkMinutes === 'function'){
+      recordWorkMinutes(elapsedMins);
+    }
+
+    const newCompletedCount = pomodoroTimeline.filter(t => t.type === 'focus' && t.status === 'completed').length;
+    focusIndex = newCompletedCount + 1;
+
+    // Ensure there is a next pending etüt slot ready
+    if(!pomodoroTimeline.some(t => t.status === 'pending' || t.status === 'active')){
+      const now = new Date();
+      const end = new Date(now.getTime() + pomodoro.focusMin * 60000);
+      pomodoroTimeline.push({
+        type: 'focus',
+        idx: focusIndex,
+        name: focusIndex + '. Etüt',
+        mins: pomodoro.focusMin,
+        timeSpan: `${formatTimeHHMM(now.getTime())} - ${formatTimeHHMM(end.getTime())}`,
+        status: 'pending'
+      });
+    }
+
+    pomoNeedsRender = true;
+    saveTimelineToStorage();
+    renderPomodoroTimeline(completedIdx);
+    renderPomodoro(null, true);
+    if(typeof renderDataPanel === 'function') renderDataPanel();
+    if(typeof pushLiveSessionToCloud === 'function') pushLiveSessionToCloud();
+    return true;
+  } catch(e){
+    console.warn('recordJourneyCompletedFocus error:', e);
+    return false;
+  }
+}
+
+function clearJourneyActiveFocusFromTimeline(){
+  try {
+    let changed = false;
+    pomodoroTimeline.forEach(t => {
+      if(t.source === 'journey' && t.status === 'active'){
+        t.status = 'pending';
+        t.journeyRunning = false;
+        t.elapsedSec = 0;
+        t.name = (t.idx || focusIndex) + '. Etüt';
+        delete t.source;
+        delete t.journeyLegId;
+        changed = true;
+      }
+    });
+    if(changed){
+      pomoNeedsRender = true;
+      saveTimelineToStorage();
+      renderPomodoroTimeline();
+      renderPomodoro(null, true);
+    }
+  } catch(e){}
+}
+
+window.syncJourneyActiveFocusToTimeline = syncJourneyActiveFocusToTimeline;
+window.recordJourneyCompletedFocus = recordJourneyCompletedFocus;
+window.clearJourneyActiveFocusFromTimeline = clearJourneyActiveFocusFromTimeline;
+window.requestScreenWakeLock = requestScreenWakeLock;
+window.releaseScreenWakeLock = releaseScreenWakeLock;
+window.restoreLocalLiveSession = restoreLocalLiveSession;
+window.saveLocalLiveSession = saveLocalLiveSession;
+window.getTodayIsoKeySafe = getTodayIsoKeySafe;
 
 function checkDailyReset(){
   const activeDateObj = getActiveDateObj();
@@ -117,6 +425,10 @@ function checkDailyReset(){
     localStorage.setItem(todayKey, JSON.stringify([]));
 
     // Force instant update of timer badge and timeline
+    saveLocalLiveSession();
+    if(window.JourneyMode && typeof window.JourneyMode.onDayReset === 'function'){
+      window.JourneyMode.onDayReset();
+    }
     renderPomodoroTimeline();
     renderPomodoro(null, true);
     if(typeof renderDataPanel === 'function') renderDataPanel();
@@ -323,10 +635,15 @@ function renderPomodoroTimeline(justCompletedIdx){
     if(item.status === 'completed'){
       statusText = 'TAMAMLANDI';
     } else if(item.status === 'active'){
-      const sessionElapsed = getCurrentSessionElapsedMs();
-      statusText = pomodoro.running ? 'ÇALIŞIYOR' : (sessionElapsed > 0 ? 'DURAKLATILDI' : 'HAZIR');
+      if(item.source === 'journey'){
+        const jRunning = (window.JourneyMode && typeof window.JourneyMode.isRunning === 'function') ? window.JourneyMode.isRunning() : !!item.journeyRunning;
+        statusText = jRunning ? 'YOLCULUK · ÇALIŞIYOR' : 'YOLCULUK · DURAKLATILDI';
+      } else {
+        const sessionElapsed = getCurrentSessionElapsedMs();
+        statusText = pomodoro.running ? 'ÇALIŞIYOR' : (sessionElapsed > 0 ? 'DURAKLATILDI' : 'HAZIR');
+      }
     }
-    let durText = item.elapsedSec ? Math.round(item.elapsedSec / 60) + ' dk' : item.mins + ' dk';
+    let durText = (item.status === 'completed' && item.elapsedSec) ? Math.max(1, Math.round(item.elapsedSec / 60)) + ' dk' : item.mins + ' dk';
 
     node.innerHTML = `
       <div class="pomo-node-info">
@@ -530,6 +847,10 @@ function renderSessionDots(){
 function pomodoroStart(){
   pomoNeedsRender = true;
   if(pomodoro.running) return;
+  // Pause Journey timer if it was running so two focus timers never double-count
+  if(window.JourneyMode && typeof window.JourneyMode.pauseIfRunning === 'function'){
+    window.JourneyMode.pauseIfRunning();
+  }
   ensureAudio();
   playUiSound('start');
   requestScreenWakeLock();
@@ -550,7 +871,7 @@ function pomodoroStart(){
     breakMins = Math.max(0, Math.round((nowMs - prevCompleted.endTimeMs) / 60000));
   }
 
-  if(!lastItem || lastItem.status === 'completed'){
+  if(!lastItem || lastItem.status === 'completed' || (lastItem.status === 'active' && lastItem.source === 'journey')){
     const currentEtutIdx = completedItems.length + 1;
     pomodoroTimeline.push({
       type: 'focus',
@@ -573,6 +894,7 @@ function pomodoroStart(){
   pomodoro.running = true;
   pomodoro.sessionStartTs = nowMs;
 
+  saveLocalLiveSession();
   saveTimelineToStorage();
   renderPomodoroTimeline();
 
@@ -595,6 +917,7 @@ function pomodoroPause(){
   pomodoro.running = false;
   if(pomodoro.intervalId) clearInterval(pomodoro.intervalId);
 
+  saveLocalLiveSession();
   playUiSound('pause');
   renderPomodoroTimeline();
   renderPomodoro();
@@ -615,8 +938,9 @@ function pomodoroReset(){
   pomodoro.remainingMs = pomodoroTotalMs();
 
   pomodoroTimeline.forEach(t => {
-    if(t.status === 'active') t.status = 'pending';
+    if(t.status === 'active' && t.source !== 'journey') t.status = 'pending';
   });
+  saveLocalLiveSession();
   saveTimelineToStorage();
   renderPomodoroTimeline();
   renderPomodoro();
@@ -673,7 +997,7 @@ function handleFinishClick(){
   let completedEtutName = 'Etüt';
   let completedEtutIdx = null;
 
-  let activeItem = pomodoroTimeline.find(t => t.status === 'active');
+  let activeItem = pomodoroTimeline.find(t => t.status === 'active' && t.source !== 'journey');
   if(!activeItem) {
     activeItem = pomodoroTimeline.find(t => t.status === 'pending');
   }
@@ -736,6 +1060,7 @@ function handleFinishClick(){
 
   // 10. Reset remaining time for next session
   pomodoro.remainingMs = pomodoroTotalMs();
+  saveLocalLiveSession();
   renderPomodoro();
 
   pushLiveSessionToCloud();

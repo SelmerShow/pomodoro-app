@@ -7,6 +7,9 @@ let userListeners = [];
 let isOnline = true;
 const tabDeviceId = 'dev_' + Math.random().toString(36).substring(2, 10);
 
+window.getServerTimeOffsetMs = function(){ return serverTimeOffsetMs || 0; };
+window.getTabDeviceId = function(){ return tabDeviceId; };
+
 function initFirebaseSync(){
   try {
     const firebaseConfig = {
@@ -125,6 +128,37 @@ function pushTimelineToCloud(isoKey, timelineData){
   }
 }
 
+function pushJourneySettingsToCloud(jSettings){
+  try {
+    const ref = getUserRef("journey_settings");
+    if(ref && jSettings && typeof jSettings === 'object'){
+      ref.set(Object.assign({}, jSettings, {
+        _deviceId: tabDeviceId,
+        _updatedTs: Date.now() + serverTimeOffsetMs
+      }));
+    }
+  } catch(e){
+    console.warn("pushJourneySettingsToCloud error:", e);
+  }
+}
+
+function pushJourneyStateToCloud(jState){
+  try {
+    const ref = getUserRef("journey_state");
+    if(ref && jState && typeof jState === 'object'){
+      ref.set(Object.assign({}, jState, {
+        deviceId: tabDeviceId,
+        lastUpdatedTs: jState.lastUpdatedTs || (Date.now() + serverTimeOffsetMs)
+      }));
+    }
+  } catch(e){
+    console.warn("pushJourneyStateToCloud error:", e);
+  }
+}
+
+window.pushJourneySettingsToCloud = pushJourneySettingsToCloud;
+window.pushJourneyStateToCloud = pushJourneyStateToCloud;
+
 function checkHasLocalData(){
   for(let i=0; i<localStorage.length; i++){
     const k = localStorage.key(i);
@@ -140,6 +174,20 @@ function uploadAllLocalDataToCloud(uid){
   const rawSettings = localStorage.getItem('selmer_app_settings');
   if(rawSettings){
     try { db.ref("users/" + uid + "/settings").set(JSON.parse(rawSettings)); } catch(e){}
+  }
+  const rawJourneySettings = localStorage.getItem('selmer_journey_settings_v3');
+  if(rawJourneySettings){
+    try {
+      const js = JSON.parse(rawJourneySettings);
+      db.ref("users/" + uid + "/journey_settings").set(Object.assign({}, js, { _deviceId: tabDeviceId, _updatedTs: Date.now() + serverTimeOffsetMs }));
+    } catch(e){}
+  }
+  const rawJourneyState = localStorage.getItem('selmer_journey_state_v1');
+  if(rawJourneyState){
+    try {
+      const jst = JSON.parse(rawJourneyState);
+      db.ref("users/" + uid + "/journey_state").set(Object.assign({}, jst, { deviceId: tabDeviceId }));
+    } catch(e){}
   }
   for(let i=0; i<localStorage.length; i++){
     const key = localStorage.key(i);
@@ -193,6 +241,18 @@ function downloadCloudDataToLocal(userData){
       focusIndex = completed.length + 1;
       renderPomodoroTimeline();
       renderPomodoro();
+    }
+  }
+  if(userData.journey_settings && typeof userData.journey_settings === 'object'){
+    localStorage.setItem('selmer_journey_settings_v3', JSON.stringify(userData.journey_settings));
+    if(window.JourneyMode && typeof window.JourneyMode.applyRemoteSettings === 'function'){
+      window.JourneyMode.applyRemoteSettings(userData.journey_settings);
+    }
+  }
+  if(userData.journey_state && typeof userData.journey_state === 'object'){
+    localStorage.setItem('selmer_journey_state_v1', JSON.stringify(userData.journey_state));
+    if(window.JourneyMode && typeof window.JourneyMode.applyRemoteState === 'function'){
+      window.JourneyMode.applyRemoteState(userData.journey_state, { silent: true });
     }
   }
   renderDataPanel();
@@ -265,6 +325,38 @@ function mergeLocalAndCloudData(uid, userData){
     focusIndex = completed.length + 1;
     renderPomodoroTimeline();
     renderPomodoro();
+  }
+
+  if(userData.journey_settings && typeof userData.journey_settings === 'object'){
+    localStorage.setItem('selmer_journey_settings_v3', JSON.stringify(userData.journey_settings));
+    if(window.JourneyMode && typeof window.JourneyMode.applyRemoteSettings === 'function'){
+      window.JourneyMode.applyRemoteSettings(userData.journey_settings);
+    }
+  } else {
+    const rawJS = localStorage.getItem('selmer_journey_settings_v3');
+    if(rawJS){
+      try { db.ref("users/" + uid + "/journey_settings").set(Object.assign({}, JSON.parse(rawJS), { _deviceId: tabDeviceId, _updatedTs: Date.now() + serverTimeOffsetMs })); } catch(e){}
+    }
+  }
+
+  let localJState = null;
+  try { localJState = JSON.parse(localStorage.getItem('selmer_journey_state_v1')); } catch(e){}
+  const cloudJState = userData.journey_state || null;
+  if(cloudJState && localJState){
+    const chosenJ = ((localJState.lastUpdatedTs || 0) > (cloudJState.lastUpdatedTs || 0)) ? localJState : cloudJState;
+    localStorage.setItem('selmer_journey_state_v1', JSON.stringify(chosenJ));
+    if(chosenJ === localJState){
+      db.ref("users/" + uid + "/journey_state").set(Object.assign({}, chosenJ, { deviceId: tabDeviceId }));
+    } else if(window.JourneyMode && typeof window.JourneyMode.applyRemoteState === 'function'){
+      window.JourneyMode.applyRemoteState(chosenJ, { silent: true });
+    }
+  } else if(cloudJState){
+    localStorage.setItem('selmer_journey_state_v1', JSON.stringify(cloudJState));
+    if(window.JourneyMode && typeof window.JourneyMode.applyRemoteState === 'function'){
+      window.JourneyMode.applyRemoteState(cloudJState, { silent: true });
+    }
+  } else if(localJState){
+    db.ref("users/" + uid + "/journey_state").set(Object.assign({}, localJState, { deviceId: tabDeviceId }));
   }
 
   renderDataPanel();
@@ -379,7 +471,7 @@ function setupUserListeners(uid){
 
   userRootRef.once("value", (snap) => {
     const userData = snap.val();
-    const hasCloudData = userData && (userData.settings || userData.study_totals || userData.session_records || userData.pomo_timeline);
+    const hasCloudData = userData && (userData.settings || userData.study_totals || userData.session_records || userData.pomo_timeline || userData.journey_settings || userData.journey_state);
     const hasLocalData = checkHasLocalData();
 
     if(!alreadyMigrated && hasCloudData && hasLocalData){
@@ -480,8 +572,12 @@ function startUserRealtimeSync(uid){
       const localCompleted = pomodoroTimeline.filter(t => t.type === 'focus' && t.status === 'completed').length;
       const cloudCompleted = cloudTimeline.filter(t => t.type === 'focus' && t.status === 'completed').length;
 
-      // Only adopt cloud timeline if it does not lose completed local sessions
-      if(cloudCompleted >= localCompleted){
+      // Adopt cloud timeline if it has >= completed items and doesn't regress active work
+      const localActive = pomodoroTimeline.some(t => t.status === 'active');
+      const cloudActive = cloudTimeline.some(t => t.status === 'active');
+      const shouldAdopt = (cloudCompleted > localCompleted) ||
+        (cloudCompleted === localCompleted && (cloudActive || !localActive || cloudTimeline.length >= pomodoroTimeline.length));
+      if(shouldAdopt){
         const todayKey = getTodayStorageKey() + '_timeline';
         localStorage.setItem(todayKey, JSON.stringify(cloudTimeline));
         pomodoroTimeline = cloudTimeline;
@@ -493,6 +589,29 @@ function startUserRealtimeSync(uid){
   });
   userListeners.push(timelineRef);
 
+  const journeySettingsRef = db.ref("users/" + uid + "/journey_settings");
+  journeySettingsRef.on("value", (snap) => {
+    const remoteJS = snap.val();
+    if(!remoteJS || typeof remoteJS !== 'object') return;
+    if(remoteJS._deviceId === tabDeviceId) return;
+    localStorage.setItem('selmer_journey_settings_v3', JSON.stringify(remoteJS));
+    if(window.JourneyMode && typeof window.JourneyMode.applyRemoteSettings === 'function'){
+      window.JourneyMode.applyRemoteSettings(remoteJS);
+    }
+  });
+  userListeners.push(journeySettingsRef);
+
+  const journeyStateRef = db.ref("users/" + uid + "/journey_state");
+  journeyStateRef.on("value", (snap) => {
+    const remoteState = snap.val();
+    if(!remoteState || typeof remoteState !== 'object') return;
+    if(remoteState.deviceId === tabDeviceId) return;
+    if(window.JourneyMode && typeof window.JourneyMode.applyRemoteState === 'function'){
+      window.JourneyMode.applyRemoteState(remoteState);
+    }
+  });
+  userListeners.push(journeyStateRef);
+
   setupLiveSessionSync(uid);
 }
 
@@ -500,10 +619,12 @@ let isApplyingRemoteLiveSession = false;
 let lastHeartbeatTs = 0;
 
 function pushLiveSessionToCloud(){
+  if(typeof saveLocalLiveSession === 'function') saveLocalLiveSession();
   if(!db || !currentUser || isApplyingRemoteLiveSession) return;
   try {
     const nowServerMs = Date.now() + serverTimeOffsetMs;
     const sessionData = {
+      dayIsoKey: (typeof getTodayIsoKeySafe === 'function') ? getTodayIsoKeySafe() : '',
       sessionType: pomodoro.sessionType || 'focus',
       running: !!pomodoro.running,
       focusMin: pomodoro.focusMin || 25,
@@ -532,6 +653,8 @@ function setupLiveSessionSync(uid){
     const remote = snap.val();
     if(!remote || typeof remote !== 'object') return;
     if(remote.deviceId === tabDeviceId) return; // Ignore own writes
+    const todayIso = (typeof getTodayIsoKeySafe === 'function') ? getTodayIsoKeySafe() : '';
+    if(remote.dayIsoKey && todayIso && remote.dayIsoKey !== todayIso && !remote.running) return;
 
     isApplyingRemoteLiveSession = true;
 
@@ -573,6 +696,7 @@ function setupLiveSessionSync(uid){
       if(pomodoro.intervalId) clearInterval(pomodoro.intervalId);
     }
 
+    if(typeof saveLocalLiveSession === 'function') saveLocalLiveSession();
     renderPomodoroTimeline();
     renderPomodoro();
 

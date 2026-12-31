@@ -1050,6 +1050,10 @@ function confirmSaveDay(){
     todayFocusMinutes = 0;
     const currentTodayStorageKey = getTodayStorageKey();
     localStorage.setItem(currentTodayStorageKey, '0');
+    if(typeof saveLocalLiveSession === 'function') saveLocalLiveSession();
+    if(window.JourneyMode && typeof window.JourneyMode.onDayReset === 'function'){
+      window.JourneyMode.onDayReset();
+    }
     saveTimelineToStorage();
 
     // Render updated reset states
@@ -2085,9 +2089,14 @@ function wireEvents(){
         pomodoro.remainingMs = pomodoroTotalMs();
         pomodoroTimeline = [];
         focusIndex = 1;
+        if(typeof saveLocalLiveSession === 'function') saveLocalLiveSession();
+        if(window.JourneyMode && typeof window.JourneyMode.onDayReset === 'function'){
+          window.JourneyMode.onDayReset();
+        }
         saveTimelineToStorage();
         renderPomodoroTimeline();
         renderPomodoro();
+        if(typeof pushLiveSessionToCloud === 'function') pushLiveSessionToCloud();
         showToast('Etüt Çizelgesi Sıfırlandı');
       }
     });
@@ -2229,7 +2238,7 @@ function frame(ts){
   if(state.mode !== 'pomodoro' || state.deepFocus){
     renderClock();
   }
-  if(state.mode==='pomodoro' && (pomodoro.running || pomoNeedsRender)) renderPomodoro(ts);
+  if(state.mode==='pomodoro' && (pomodoro.running || pomoNeedsRender || (window.JourneyMode && window.JourneyMode.isRunning && window.JourneyMode.isRunning()))) renderPomodoro(ts);
   if(state.deepFocus) renderDeepFocus();
   updateParallax();
   stepEkg(dt);
@@ -2248,6 +2257,7 @@ function init(){
   loadSettingsFromStorage();
   applyProgressStyle(state.progressStyle || 'ring', {skipSave: true});
   checkDailyReset();
+  if(typeof restoreLocalLiveSession === 'function') restoreLocalLiveSession();
   applyProfile(state.profile, {skipSave: true, skipTheme: true});
   applyMode3D(state.mode3D, {skipSave: true});
   wireEvents();

@@ -7,6 +7,7 @@
   'use strict';
 
   const STORAGE_KEY = 'selmer_journey_settings_v3';
+  const STATE_STORAGE_KEY = 'selmer_journey_state_v1';
 
   const DEFAULT_SETTINGS = {
     concept: 'alpine',
@@ -101,6 +102,9 @@
   let focusCount = 3;
   let stageIndex = 0;
   let stageElapsedSec = 0;
+  let stageAccumulatedSec = 0;
+  let stageStartServerTs = 0;
+  let stageWallStartMs = 0;
   let isRunning = false;
   let isCountdown = false;
   let countdownRem = 0;
@@ -108,6 +112,12 @@
   let overtimeSec = 0;
   let isCompleted = false;
   let vistaOverride = null; // null = auto (on during break), true = force on, false = force off
+  let sessionId = 'j_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  let dayIsoKey = '';
+  let lastStateUpdatedTs = 0;
+  let lastCloudHeartbeatMs = 0;
+  let bgIntervalId = null;
+  let isApplyingRemote = false;
 
   let initialized = false;
   let mouseX = 0, mouseY = 0, targetMouseX = 0, targetMouseY = 0;
@@ -116,12 +126,29 @@
 
   const el = {};
 
+  function getServerNowMs() {
+    const offset = (typeof window.getServerTimeOffsetMs === 'function') ? window.getServerTimeOffsetMs() : 0;
+    return Date.now() + offset;
+  }
+
+  function getCurrentDayIsoKey() {
+    if (typeof window.getTodayIsoKeySafe === 'function') return window.getTodayIsoKeySafe();
+    const d = new Date();
+    return d.getFullYear() + '_' + String(d.getMonth() + 1).padStart(2, '0') + '_' + String(d.getDate()).padStart(2, '0');
+  }
+
+  function makeJourneyLegId(legIdx) {
+    return `${dayIsoKey || getCurrentDayIsoKey()}_${sessionId}_leg_${legIdx}`;
+  }
+
   function loadSettings() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        Object.assign(S, parsed);
+        Object.keys(DEFAULT_SETTINGS).forEach((k) => {
+          if (parsed[k] !== undefined) S[k] = parsed[k];
+        });
       }
     } catch (e) {}
     if (!window.JOURNEY_WORLDS || !window.JOURNEY_WORLDS[S.concept]) {
@@ -132,8 +159,195 @@
     S.totalHours = clamp(parseFloat(S.totalHours) || 3, 0.5, 12);
   }
 
-  function saveSettings() {
+  function saveSettings(opts) {
+    opts = opts || {};
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify(S)); } catch (e) {}
+    if (!opts.skipCloud && !isApplyingRemote && typeof window.pushJourneySettingsToCloud === 'function') {
+      window.pushJourneySettingsToCloud(S);
+    }
+  }
+
+  function buildJourneyStateSnapshot() {
+    const nowServer = getServerNowMs();
+    if (!dayIsoKey) dayIsoKey = getCurrentDayIsoKey();
+    return {
+      v: 1,
+      dayIsoKey,
+      sessionId,
+      concept: S.concept,
+      totalHours: S.totalHours,
+      focusMin: S.focusMin,
+      breakMin: S.breakMin,
+      focusCount,
+      stageIndex,
+      stageAccumulatedSec: Number(stageAccumulatedSec.toFixed(2)),
+      stageStartServerTs: isRunning ? stageStartServerTs : 0,
+      stageWallStartMs: stageWallStartMs || 0,
+      isRunning: Boolean(isRunning),
+      isOvertime: Boolean(isOvertime),
+      overtimeSec: Number(overtimeSec.toFixed(2)),
+      isCompleted: Boolean(isCompleted),
+      recordedFocusLegs: Array.from(recordedFocusLegs),
+      lastUpdatedTs: nowServer
+    };
+  }
+
+  function saveJourneyState(opts) {
+    opts = opts || {};
+    const snapshot = buildJourneyStateSnapshot();
+    lastStateUpdatedTs = snapshot.lastUpdatedTs;
+    try {
+      localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(snapshot));
+    } catch (e) {}
+    if (!opts.skipCloud && !isApplyingRemote && typeof window.pushJourneyStateToCloud === 'function') {
+      window.pushJourneyStateToCloud(snapshot);
+      lastCloudHeartbeatMs = Date.now();
+    }
+  }
+
+  function syncActiveFocusToPomodoroTimeline() {
+    if (isCompleted || !stages.length) return;
+    const st = stages[stageIndex];
+    if (!st || st.type !== 'focus') return;
+    if (recordedFocusLegs.has(st.legIndex)) return;
+    if (!isRunning && stageElapsedSec <= 0) return;
+    if (typeof window.syncJourneyActiveFocusToTimeline === 'function') {
+      const worldName = engine ? engine.getWorld().name : 'Yolculuk';
+      window.syncJourneyActiveFocusToTimeline({
+        journeyLegId: makeJourneyLegId(st.legIndex),
+        legIndex: st.legIndex,
+        focusCount,
+        worldName,
+        plannedMin: S.focusMin,
+        elapsedSec: stageElapsedSec,
+        startTimeMs: stageWallStartMs || (Date.now() - Math.round(stageElapsedSec * 1000)),
+        isRunning: Boolean(isRunning)
+      });
+    }
+  }
+
+  function ensureBgTicker() {
+    if (isRunning && !isCompleted) {
+      if (!bgIntervalId) {
+        bgIntervalId = setInterval(() => {
+          if (!isRunning || isCompleted) {
+            stopBgTicker();
+            return;
+          }
+          const prevIdx = stageIndex;
+          reconcileWallClock(getServerNowMs(), { silent: false });
+          if (active) {
+            updateHUD();
+          } else if (typeof window.renderPomodoro === 'function' && prevIdx !== stageIndex) {
+            window.renderPomodoro(null, true);
+          }
+          if (Date.now() - lastCloudHeartbeatMs > 10000) {
+            saveJourneyState();
+          }
+        }, 1000);
+      }
+    } else {
+      stopBgTicker();
+    }
+  }
+
+  function stopBgTicker() {
+    if (bgIntervalId) {
+      clearInterval(bgIntervalId);
+      bgIntervalId = null;
+    }
+  }
+
+  function lockVistaToCurrentStop() {
+    if (!engine || !stages.length) return;
+    const st = stages[stageIndex] || stages[0];
+    const worldVistas = engine.getWorld().vistas.length;
+    const vistaIdx = isCompleted
+      ? worldVistas - 1
+      : Math.min(worldVistas - 1, Math.floor((st.legIndex / Math.max(1, focusCount)) * worldVistas));
+    engine.setVistaIndex(vistaIdx);
+  }
+
+  function restoreJourneyState(saved, opts) {
+    opts = opts || {};
+    if (!saved || typeof saved !== 'object') return false;
+    const todayIso = getCurrentDayIsoKey();
+    if (saved.dayIsoKey && saved.dayIsoKey !== todayIso && !saved.isRunning) {
+      return false;
+    }
+
+    const wasRunning = isRunning;
+    if (saved.concept && window.JOURNEY_WORLDS && window.JOURNEY_WORLDS[saved.concept]) {
+      S.concept = saved.concept;
+      if (engine) engine.setWorld(S.concept);
+      document.querySelectorAll('.j-concept-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.concept === S.concept);
+      });
+    }
+
+    const durChanged =
+      (saved.focusMin && parseInt(saved.focusMin, 10) !== S.focusMin) ||
+      (saved.breakMin && parseInt(saved.breakMin, 10) !== S.breakMin) ||
+      (saved.totalHours && Math.abs(parseFloat(saved.totalHours) - S.totalHours) > 0.01);
+
+    if (durChanged) {
+      S.focusMin = clamp(parseInt(saved.focusMin, 10) || S.focusMin, 1, 180);
+      S.breakMin = clamp(parseInt(saved.breakMin, 10) || S.breakMin, 1, 60);
+      S.totalHours = clamp(parseFloat(saved.totalHours) || S.totalHours, 0.5, 12);
+      buildStages(true);
+    }
+
+    dayIsoKey = saved.dayIsoKey || todayIso;
+    sessionId = saved.sessionId || sessionId;
+    stageIndex = clamp(parseInt(saved.stageIndex, 10) || 0, 0, Math.max(0, stages.length - 1));
+    stageAccumulatedSec = Math.max(0, parseFloat(saved.stageAccumulatedSec) || 0);
+    stageElapsedSec = Math.min(stageAccumulatedSec, stages[stageIndex] ? stages[stageIndex].durationSec : stageAccumulatedSec);
+    stageStartServerTs = saved.isRunning ? (parseFloat(saved.stageStartServerTs) || getServerNowMs()) : 0;
+    stageWallStartMs = parseFloat(saved.stageWallStartMs) || (stageElapsedSec > 0 ? Date.now() - Math.round(stageElapsedSec * 1000) : 0);
+    isRunning = Boolean(saved.isRunning) && !Boolean(saved.isCompleted);
+    isCountdown = false;
+    countdownRem = 0;
+    isOvertime = Boolean(saved.isOvertime);
+    overtimeSec = Math.max(0, parseFloat(saved.overtimeSec) || 0);
+    isCompleted = Boolean(saved.isCompleted);
+    recordedFocusLegs = new Set(Array.isArray(saved.recordedFocusLegs) ? saved.recordedFocusLegs : []);
+    if (saved.lastUpdatedTs) lastStateUpdatedTs = saved.lastUpdatedTs;
+
+    reconcileWallClock(getServerNowMs(), { silent: true, fromRemote: Boolean(opts.fromRemote) });
+
+    if (stages[stageIndex] && stages[stageIndex].type === 'break') {
+      lockVistaToCurrentStop();
+    }
+    if (isRunning) {
+      ensureBgTicker();
+      if (typeof window.requestScreenWakeLock === 'function') window.requestScreenWakeLock();
+    } else {
+      stopBgTicker();
+      if (typeof window.releaseScreenWakeLock === 'function') window.releaseScreenWakeLock();
+    }
+
+    if (!isCompleted && stages[stageIndex] && stages[stageIndex].type === 'focus' && (isRunning || stageElapsedSec > 0)) {
+      syncActiveFocusToPomodoroTimeline();
+    }
+
+    syncSettingsUI();
+    updateHUD();
+
+    if (opts.fromRemote && !opts.silent && wasRunning !== isRunning && typeof window.showToast === 'function') {
+      window.showToast(isRunning ? 'Yolculuk diğer cihazdan devam ettirildi' : 'Yolculuk diğer cihazdan duraklatıldı');
+    }
+    return true;
+  }
+
+  function loadLocalJourneyState() {
+    try {
+      const raw = localStorage.getItem(STATE_STORAGE_KEY);
+      if (!raw) return false;
+      const parsed = JSON.parse(raw);
+      return restoreJourneyState(parsed, { silent: true, fromRemote: false });
+    } catch (e) {
+      return false;
+    }
   }
 
   function buildStages(preserveProgress) {
@@ -231,40 +445,135 @@
     return Boolean(S.breakVistaEnabled && st && st.type === 'break');
   }
 
-  // Record finished Focus stage into SelmerShow Pomodoro statistics & Firebase history
-  function syncCompletedFocusLeg(legIndex, minutes) {
+  // Record finished Focus stage into SelmerShow Pomodoro statistics, timeline & Firebase history
+  function syncCompletedFocusLeg(legIndex, elapsedSec, endWallMs) {
     if (recordedFocusLegs.has(legIndex)) return;
     recordedFocusLegs.add(legIndex);
+    const actualSec = Math.max(60, Math.round(elapsedSec || (S.focusMin * 60)));
+    const actualMins = Math.max(1, Math.round(actualSec / 60));
+    const endMs = endWallMs || Date.now();
+    const startMs = Math.min(endMs - 60000, stageWallStartMs || (endMs - actualSec * 1000));
+    const worldName = engine ? engine.getWorld().name : 'Yolculuk';
     try {
-      if (typeof window.recordWorkMinutes === 'function') {
-        window.recordWorkMinutes(minutes);
-      }
-      if (Array.isArray(window.pomodoroTimeline)) {
-        const now = new Date();
-        const endH = String(now.getHours()).padStart(2, '0');
-        const endM = String(now.getMinutes()).padStart(2, '0');
-        const startDt = new Date(now.getTime() - minutes * 60000);
-        const stH = String(startDt.getHours()).padStart(2, '0');
-        const stM = String(startDt.getMinutes()).padStart(2, '0');
-        const worldName = engine ? engine.getWorld().name : 'Yolculuk';
-        window.pomodoroTimeline.push({
-          type: 'focus',
-          label: `Yolculuk · ${worldName} (${legIndex + 1}/${focusCount})`,
-          duration: minutes,
-          status: 'completed',
-          startTime: `${stH}:${stM}`,
-          endTime: `${endH}:${endM}`
+      if (typeof window.recordJourneyCompletedFocus === 'function') {
+        window.recordJourneyCompletedFocus({
+          journeyLegId: makeJourneyLegId(legIndex),
+          legIndex,
+          focusCount,
+          worldName,
+          elapsedSec: actualSec,
+          minutes: actualMins,
+          startTimeMs: startMs,
+          endTimeMs: endMs
         });
-        if (typeof window.renderPomodoroTimeline === 'function') window.renderPomodoroTimeline();
-        if (typeof window.saveSettingsToStorage === 'function') window.saveSettingsToStorage();
+      } else if (typeof window.recordWorkMinutes === 'function') {
+        window.recordWorkMinutes(actualMins);
       }
     } catch (e) {}
   }
 
+  function reconcileWallClock(nowServerMs, opts) {
+    opts = opts || {};
+    if (!stages.length) return false;
+    if (!isRunning || isCompleted || !stageStartServerTs) {
+      const st = stages[stageIndex];
+      if (st) stageElapsedSec = clamp(stageAccumulatedSec, 0, st.durationSec);
+      return false;
+    }
+
+    let didTransition = false;
+    let rawTotalSec = stageAccumulatedSec + Math.max(0, (nowServerMs - stageStartServerTs) / 1000);
+
+    while (isRunning && !isCompleted) {
+      const st = stages[stageIndex];
+      if (!st) break;
+      if (rawTotalSec < st.durationSec) {
+        stageElapsedSec = rawTotalSec;
+        isOvertime = false;
+        overtimeSec = 0;
+        break;
+      }
+
+      const overflowSec = rawTotalSec - st.durationSec;
+      const stageEndWallMs = Date.now() - Math.round(overflowSec * 1000);
+
+      if (S.autoAdvance) {
+        if (st.type === 'focus') {
+          syncCompletedFocusLeg(st.legIndex, st.durationSec, stageEndWallMs);
+          if (!opts.silent && overflowSec < 5 && S.chimeEnabled && typeof window.playJourneyChime === 'function') {
+            window.playJourneyChime(st.legIndex === focusCount - 1 ? 'summit' : 'waypoint');
+          }
+        } else if (st.type === 'break') {
+          if (!opts.silent && overflowSec < 5 && S.chimeEnabled && typeof window.playJourneyChime === 'function') {
+            window.playJourneyChime('waypoint');
+          }
+        }
+
+        isOvertime = false;
+        overtimeSec = 0;
+        vistaOverride = null;
+        didTransition = true;
+
+        if (stageIndex + 1 < stages.length) {
+          stageIndex++;
+          stageAccumulatedSec = 0;
+          stageElapsedSec = 0;
+          stageStartServerTs = nowServerMs - overflowSec * 1000;
+          stageWallStartMs = Date.now() - Math.round(overflowSec * 1000);
+          rawTotalSec = overflowSec;
+          const nextSt = stages[stageIndex];
+          if (nextSt && nextSt.type === 'break') {
+            lockVistaToCurrentStop();
+          } else if (nextSt && nextSt.type === 'focus') {
+            syncActiveFocusToPomodoroTimeline();
+          }
+        } else {
+          stageElapsedSec = st.durationSec;
+          stageAccumulatedSec = st.durationSec;
+          isCompleted = true;
+          isRunning = false;
+          stageStartServerTs = 0;
+          stopBgTicker();
+          if (typeof window.releaseScreenWakeLock === 'function') window.releaseScreenWakeLock();
+          if (!opts.silent && S.chimeEnabled && typeof window.playJourneyChime === 'function') {
+            window.playJourneyChime('summit');
+          }
+          break;
+        }
+      } else {
+        const wasOvertime = isOvertime;
+        stageElapsedSec = st.durationSec;
+        isOvertime = true;
+        overtimeSec = overflowSec;
+        if (!wasOvertime) {
+          if (st.type === 'focus') {
+            syncCompletedFocusLeg(st.legIndex, st.durationSec, stageEndWallMs);
+          }
+          if (!opts.silent && overflowSec < 5 && S.chimeEnabled && typeof window.playJourneyChime === 'function') {
+            window.playJourneyChime('waypoint');
+          }
+          didTransition = true;
+        }
+        break;
+      }
+    }
+
+    if (didTransition) {
+      saveJourneyState({ skipCloud: Boolean(opts.fromRemote) });
+    }
+    return didTransition;
+  }
+
   function advanceStage(fromAuto) {
+    reconcileWallClock(getServerNowMs(), { silent: true });
     const curr = stages[stageIndex];
     if (curr && curr.type === 'focus') {
-      syncCompletedFocusLeg(curr.legIndex, S.focusMin);
+      const actualSec = Math.round(stageElapsedSec + (isOvertime ? overtimeSec : 0));
+      if (fromAuto || actualSec >= 60) {
+        syncCompletedFocusLeg(curr.legIndex, Math.max(actualSec, fromAuto ? curr.durationSec : 60), Date.now());
+      } else if (typeof window.clearJourneyActiveFocusFromTimeline === 'function') {
+        window.clearJourneyActiveFocusFromTimeline();
+      }
       if (S.chimeEnabled && typeof window.playJourneyChime === 'function') {
         window.playJourneyChime(curr.legIndex === focusCount - 1 ? 'summit' : 'waypoint');
       }
@@ -276,28 +585,31 @@
 
     isOvertime = false;
     overtimeSec = 0;
+    stageAccumulatedSec = 0;
     stageElapsedSec = 0;
     vistaOverride = null;
 
     if (stageIndex + 1 < stages.length) {
       stageIndex++;
-      // Lock 1-to-1 to the exact reached stop's Break Vista!
+      stageStartServerTs = isRunning ? getServerNowMs() : 0;
+      stageWallStartMs = isRunning ? Date.now() : 0;
       const nextSt = stages[stageIndex];
-      if (nextSt && nextSt.type === 'break' && engine) {
-        const worldVistas = engine.getWorld().vistas.length;
-        const vistaIdx = Math.min(worldVistas - 1, Math.floor((nextSt.legIndex / Math.max(1, focusCount)) * worldVistas));
-        engine.setVistaIndex(vistaIdx);
-      }
-      if (!fromAuto) {
-        updateHUD();
+      if (nextSt && nextSt.type === 'break') {
+        lockVistaToCurrentStop();
+      } else if (nextSt && nextSt.type === 'focus' && isRunning) {
+        syncActiveFocusToPomodoroTimeline();
       }
     } else {
       isCompleted = true;
       isRunning = false;
+      stageStartServerTs = 0;
+      stopBgTicker();
+      if (typeof window.releaseScreenWakeLock === 'function') window.releaseScreenWakeLock();
       if (S.chimeEnabled && typeof window.playJourneyChime === 'function') {
         window.playJourneyChime('summit');
       }
     }
+    saveJourneyState();
     updateHUD();
   }
 
@@ -438,36 +750,17 @@
       ambientHour = (ambientHour + dt * (24 / 720)) % 24;
     }
 
-    // Timer progression
+    // Timer progression (wall-clock anchored so background/PWA close never loses time!)
     if (isCountdown) {
       countdownRem -= dt;
       if (countdownRem <= 0) {
         isCountdown = false;
         countdownRem = 0;
-        isRunning = true;
+        startRunningNow();
       }
       updateHUD();
     } else if (isRunning && !isCompleted) {
-      const st = stages[stageIndex];
-      if (!isOvertime) {
-        stageElapsedSec += dt;
-        if (stageElapsedSec >= st.durationSec) {
-          stageElapsedSec = st.durationSec;
-          if (S.autoAdvance) {
-            advanceStage(true);
-          } else {
-            isOvertime = true;
-            if (st.type === 'focus') {
-              syncCompletedFocusLeg(st.legIndex, S.focusMin);
-            }
-            if (S.chimeEnabled && typeof window.playJourneyChime === 'function') {
-              window.playJourneyChime('waypoint');
-            }
-          }
-        }
-      } else {
-        overtimeSec += dt;
-      }
+      reconcileWallClock(getServerNowMs(), { silent: false });
       updateHUD();
     } else {
       // Still gently update clock badge during ambient/location cycle
@@ -501,9 +794,49 @@
   // ============================================================
   // USER ACTIONS
   // ============================================================
+  function startRunningNow() {
+    // Pause normal Pomodoro if it's running so focus minutes never double-count
+    if (typeof pomodoro !== 'undefined' && pomodoro && pomodoro.running && typeof pomodoroPause === 'function') {
+      pomodoroPause();
+    }
+    if (!dayIsoKey) dayIsoKey = getCurrentDayIsoKey();
+    isRunning = true;
+    stageStartServerTs = getServerNowMs();
+    if (!stageWallStartMs) {
+      stageWallStartMs = Date.now() - Math.round(stageAccumulatedSec * 1000);
+    }
+    ensureBgTicker();
+    if (typeof window.requestScreenWakeLock === 'function') window.requestScreenWakeLock();
+    syncActiveFocusToPomodoroTimeline();
+    saveJourneyState();
+    updateHUD();
+  }
+
+  function pauseRunningNow(opts) {
+    opts = opts || {};
+    if (!isRunning && !isCountdown) return;
+    if (isCountdown) {
+      isCountdown = false;
+      countdownRem = 0;
+      updateHUD();
+      return;
+    }
+    reconcileWallClock(getServerNowMs(), { silent: true });
+    stageAccumulatedSec = stageElapsedSec;
+    stageStartServerTs = 0;
+    isRunning = false;
+    stopBgTicker();
+    if (typeof window.releaseScreenWakeLock === 'function') window.releaseScreenWakeLock();
+    if (!isCompleted && stages[stageIndex] && stages[stageIndex].type === 'focus' && stageElapsedSec > 0) {
+      syncActiveFocusToPomodoroTimeline();
+    }
+    saveJourneyState(opts);
+    updateHUD();
+  }
+
   function toggleStartPause() {
     if (isCompleted) {
-      resetJourney();
+      resetJourney({ skipCloud: true });
     }
     if (isCountdown) {
       isCountdown = false;
@@ -512,8 +845,7 @@
       return;
     }
     if (isRunning) {
-      isRunning = false;
-      updateHUD();
+      pauseRunningNow();
       return;
     }
     if (S.countdown3s && stageIndex === 0 && stageElapsedSec === 0) {
@@ -522,11 +854,11 @@
       updateHUD();
       return;
     }
-    isRunning = true;
-    updateHUD();
+    startRunningNow();
   }
 
-  function resetJourney() {
+  function resetJourney(opts) {
+    opts = opts || {};
     isRunning = false;
     isCountdown = false;
     countdownRem = 0;
@@ -535,8 +867,19 @@
     isCompleted = false;
     vistaOverride = null;
     stageIndex = 0;
+    stageAccumulatedSec = 0;
     stageElapsedSec = 0;
+    stageStartServerTs = 0;
+    stageWallStartMs = 0;
+    dayIsoKey = getCurrentDayIsoKey();
+    sessionId = 'j_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
     recordedFocusLegs.clear();
+    stopBgTicker();
+    if (typeof window.releaseScreenWakeLock === 'function') window.releaseScreenWakeLock();
+    if (!opts.fromDayReset && typeof window.clearJourneyActiveFocusFromTimeline === 'function') {
+      window.clearJourneyActiveFocusFromTimeline();
+    }
+    saveJourneyState(opts);
     updateHUD();
   }
 
@@ -554,6 +897,7 @@
       window.selectPreset(engine.getWorld().defaultSound);
       syncSoundButtons();
     }
+    saveJourneyState();
     updateHUD();
   }
 
@@ -646,6 +990,10 @@
     document.body.classList.add('mode-journey');
     engine.resize();
     engine.setWorld(S.concept);
+    reconcileWallClock(getServerNowMs(), { silent: true });
+    if (stages[stageIndex] && stages[stageIndex].type === 'break') {
+      lockVistaToCurrentStop();
+    }
     smoothedHour = computeTargetHour(computeRouteProgress());
     syncSoundButtons();
     syncSettingsUI();
@@ -743,8 +1091,31 @@
     el.autoHideToggle = document.getElementById('jAutoHideToggle');
 
     engine = new window.Journey2DEngine(el.canvas);
+    engine.setWorld(S.concept);
     engine.onVistaChange(() => updateVistaBadgeUI(isVistaActiveNow()));
     buildStages(false);
+    dayIsoKey = getCurrentDayIsoKey();
+    loadLocalJourneyState();
+
+    // Flush state on PWA hide/close and immediately reconcile wall-clock on wake
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        if (isRunning || stageElapsedSec > 0 || stageIndex > 0) {
+          saveJourneyState();
+        }
+      } else if (document.visibilityState === 'visible') {
+        if (isRunning) {
+          reconcileWallClock(getServerNowMs(), { silent: false });
+          if (typeof window.requestScreenWakeLock === 'function') window.requestScreenWakeLock();
+          if (active) updateHUD();
+        }
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      if (isRunning || stageElapsedSec > 0 || stageIndex > 0) {
+        saveJourneyState();
+      }
+    });
 
     // Bind dock & top buttons
     el.startPauseBtn.addEventListener('click', toggleStartPause);
@@ -823,11 +1194,14 @@
 
     // Total hours chips + input
     const applyDurationChange = () => {
+      reconcileWallClock(getServerNowMs(), { silent: true });
       S.totalHours = clamp(parseFloat(el.totalHoursInput.value) || 3, 0.5, 12);
       S.focusMin = clamp(parseInt(el.focusMinInput.value, 10) || 50, 1, 180);
       S.breakMin = clamp(parseInt(el.breakMinInput.value, 10) || 10, 1, 60);
       saveSettings();
-      buildStages(isRunning || stageElapsedSec > 0);
+      buildStages(isRunning || stageElapsedSec > 0 || stageIndex > 0);
+      stageAccumulatedSec = Math.min(stageAccumulatedSec, stages[stageIndex] ? stages[stageIndex].durationSec : stageAccumulatedSec);
+      saveJourneyState();
       syncSettingsUI();
       updateHUD();
     };
@@ -951,10 +1325,10 @@
         updateHUD();
       } else if (e.key === 'ArrowRight' && isVistaActiveNow()) {
         e.preventDefault();
-        engine.stepVista(1);
+        engine.stepCameraShot(1);
       } else if (e.key === 'ArrowLeft' && isVistaActiveNow()) {
         e.preventDefault();
-        engine.stepVista(-1);
+        engine.stepCameraShot(-1);
       } else if (e.key === 'Escape') {
         if (el.drawer.classList.contains('open')) el.drawer.classList.remove('open');
         else if (el.soundPopover.classList.contains('open')) el.soundPopover.classList.remove('open');
@@ -962,11 +1336,76 @@
     });
   }
 
+  function applyRemoteSettings(remote) {
+    if (!remote || typeof remote !== 'object') return;
+    isApplyingRemote = true;
+    try {
+      const prevConcept = S.concept;
+      const prevDurKey = `${S.totalHours}_${S.focusMin}_${S.breakMin}`;
+      Object.keys(DEFAULT_SETTINGS).forEach((k) => {
+        if (remote[k] !== undefined) S[k] = remote[k];
+      });
+      if (!window.JOURNEY_WORLDS || !window.JOURNEY_WORLDS[S.concept]) S.concept = 'alpine';
+      S.focusMin = clamp(parseInt(S.focusMin, 10) || 50, 1, 180);
+      S.breakMin = clamp(parseInt(S.breakMin, 10) || 10, 1, 60);
+      S.totalHours = clamp(parseFloat(S.totalHours) || 3, 0.5, 12);
+      if (engine && prevConcept !== S.concept) {
+        engine.setWorld(S.concept);
+        document.querySelectorAll('.j-concept-btn').forEach((b) => {
+          b.classList.toggle('active', b.dataset.concept === S.concept);
+        });
+      }
+      if (`${S.totalHours}_${S.focusMin}_${S.breakMin}` !== prevDurKey) {
+        buildStages(true);
+      }
+      syncSettingsUI();
+      updateHUD();
+    } finally {
+      isApplyingRemote = false;
+    }
+  }
+
+  function applyRemoteState(remote, opts) {
+    opts = opts || {};
+    if (!remote || typeof remote !== 'object') return;
+    if (remote.lastUpdatedTs && lastStateUpdatedTs && remote.lastUpdatedTs < lastStateUpdatedTs) {
+      return;
+    }
+    if (!initialized) init();
+    isApplyingRemote = true;
+    try {
+      const applied = restoreJourneyState(remote, { fromRemote: true, silent: Boolean(opts.silent) });
+      if (applied) {
+        try { localStorage.setItem(STATE_STORAGE_KEY, JSON.stringify(buildJourneyStateSnapshot())); } catch (e) {}
+      }
+    } finally {
+      isApplyingRemote = false;
+    }
+  }
+
+  function getActiveFocusElapsedSec() {
+    if (!stages.length || isCompleted) return 0;
+    const st = stages[stageIndex];
+    if (!st || st.type !== 'focus') return 0;
+    if (recordedFocusLegs.has(st.legIndex)) return 0;
+    if (isRunning && stageStartServerTs > 0) {
+      const live = stageAccumulatedSec + Math.max(0, (getServerNowMs() - stageStartServerTs) / 1000);
+      return clamp(live, 0, st.durationSec);
+    }
+    return clamp(stageAccumulatedSec, 0, st.durationSec);
+  }
+
   window.JourneyMode = {
     init,
     enter,
     exit,
     isActive: () => active,
+    isRunning: () => Boolean(isRunning),
+    pauseIfRunning: () => pauseRunningNow(),
+    onDayReset: () => resetJourney({ fromDayReset: true }),
+    getActiveFocusElapsedSec,
+    applyRemoteSettings,
+    applyRemoteState,
     selectConcept
   };
 
